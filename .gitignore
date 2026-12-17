@@ -32,3 +32,6 @@ logs/
 *.log
 Thumbs.db
 .DS_Store
+
+# SABİS teslim dosyası (depoya gönderilmez)
+b231210011.txt
