@@ -3,7 +3,7 @@
 - **Proje Başlığı:** PatiDostu — Veteriner Kliniği Randevu ve Hasta Takip Sistemi
 - **Öğrenci Numarası, Adı Soyadı:** `b231210011` — Hasan Önal
 - **Ders Grubu:** `1.B`
-- **GitHub Bağlantısı:** *(GitHub deponuzu oluşturduktan sonra buraya `https://github.com/<kullanici>/<repo>` bağlantısını ekleyiniz)*
+- **GitHub Bağlantısı:** https://github.com/hsn0nl/VeterinerKlinik
 
 ---
 
