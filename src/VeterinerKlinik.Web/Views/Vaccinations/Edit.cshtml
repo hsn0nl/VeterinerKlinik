@@ -1,0 +1,73 @@
+@model VaccinationFormViewModel
+@{
+    ViewData["Title"] = "Aşı Kaydı Düzenle";
+    var pets = ViewBag.Pets as List<PetDto> ?? [];
+    var vets = ViewBag.Veterinarians as List<VeterinarianDto> ?? [];
+}
+
+<div class="row justify-content-center">
+    <div class="col-lg-7">
+        <div class="card border-0 shadow-sm">
+            <div class="card-body p-4">
+                <h2 class="h4 fw-bold text-vet mb-3">Aşı Kaydını Güncelle</h2>
+
+                <form asp-action="Edit" asp-route-id="@Model.Id" method="post">
+                    <input type="hidden" asp-for="Id" />
+                    <div asp-validation-summary="ModelOnly" class="alert alert-danger py-2 small"></div>
+
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label asp-for="PetId" class="form-label"></label>
+                            <select asp-for="PetId" class="form-select">
+                                @foreach (var p in pets)
+                                {
+                                    <option value="@p.Id">@p.Name (@p.Species)</option>
+                                }
+                            </select>
+                            <span asp-validation-for="PetId" class="text-danger small"></span>
+                        </div>
+                        <div class="col-md-6">
+                            <label asp-for="VaccineName" class="form-label"></label>
+                            <input asp-for="VaccineName" class="form-control" />
+                            <span asp-validation-for="VaccineName" class="text-danger small"></span>
+                        </div>
+                        <div class="col-md-6">
+                            <label asp-for="DateAdministered" class="form-label"></label>
+                            <input asp-for="DateAdministered" type="date" class="form-control" />
+                            <span asp-validation-for="DateAdministered" class="text-danger small"></span>
+                        </div>
+                        <div class="col-md-6">
+                            <label asp-for="NextDueDate" class="form-label"></label>
+                            <input asp-for="NextDueDate" type="date" class="form-control" />
+                            <span asp-validation-for="NextDueDate" class="text-danger small"></span>
+                        </div>
+                        <div class="col-md-6">
+                            <label asp-for="VeterinarianId" class="form-label"></label>
+                            <select asp-for="VeterinarianId" class="form-select">
+                                <option value="">Belirtilmedi</option>
+                                @foreach (var v in vets)
+                                {
+                                    <option value="@v.Id">@v.DisplayName (@v.ClinicName)</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="col-12">
+                            <label asp-for="Notes" class="form-label"></label>
+                            <textarea asp-for="Notes" rows="3" class="form-control"></textarea>
+                            <span asp-validation-for="Notes" class="text-danger small"></span>
+                        </div>
+                    </div>
+
+                    <div class="mt-4 d-flex gap-2">
+                        <button type="submit" class="btn btn-vet">Güncelle</button>
+                        <a asp-action="Index" class="btn btn-outline-secondary">İptal</a>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

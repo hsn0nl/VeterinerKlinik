@@ -1,0 +1,113 @@
+@model VetPanelDashboardViewModel
+@{
+    ViewData["Title"] = "Veteriner Hekim Paneli";
+}
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h1 class="h3 fw-bold mb-1">Hoş Geldiniz, @Model.Veterinarian.DisplayName</h1>
+        <p class="text-muted mb-0">@Model.Veterinarian.ClinicName · @string.Join(", ", Model.Veterinarian.Specializations)</p>
+    </div>
+    <a asp-action="Availabilities" class="btn btn-outline-primary">
+        <i class="bi bi-clock me-1"></i>Müsaitlik Saatlerim
+    </a>
+</div>
+
+<div class="card border-0 shadow-sm">
+    <div class="card-header bg-white fw-bold">
+        <i class="bi bi-calendar2-check text-vet me-2"></i>Randevularım
+    </div>
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th>Tarih / Saat</th>
+                    <th>Evcil Hayvan &amp; Sahibi</th>
+                    <th>Hizmet</th>
+                    <th>Durum</th>
+                    <th>Muayene Notu</th>
+                    <th class="text-end">İşlemler</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (Model.Appointments.Count == 0)
+                {
+                    <tr><td colspan="6" class="text-center text-muted py-4">Henüz randevunuz bulunmuyor.</td></tr>
+                }
+                @foreach (var app in Model.Appointments)
+                {
+                    <tr>
+                        <td>
+                            <div class="fw-semibold">@app.StartDateTime.ToString("dd.MM.yyyy")</div>
+                            <div class="small text-muted">@app.StartDateTime.ToString("HH:mm") - @app.EndDateTime.ToString("HH:mm")</div>
+                        </td>
+                        <td>
+                            <div class="fw-semibold">
+                                <a asp-controller="Pets" asp-action="Details" asp-route-id="@app.PetId" class="text-decoration-none">@app.PetName</a>
+                            </div>
+                            <div class="small text-muted">@app.OwnerName</div>
+                        </td>
+                        <td>@app.ServiceName (@app.DurationMinutes dk)</td>
+                        <td>
+                            <span class="badge @TurkishDisplayHelper.GetStatusBadgeClass(app.Status)">@app.StatusText</span>
+                        </td>
+                        <td class="small text-muted">@(string.IsNullOrWhiteSpace(app.ExaminationNote) ? "-" : app.ExaminationNote)</td>
+                        <td class="text-end">
+                            @if (app.Status == AppointmentStatus.Pending)
+                            {
+                                <form asp-action="Approve" asp-route-id="@app.Id" method="post" class="d-inline">
+                                    <button type="submit" class="btn btn-sm btn-success">Onayla</button>
+                                </form>
+                                <button type="button" class="btn btn-sm btn-outline-danger" data-bs-toggle="modal" data-bs-target="#rejectModal-@app.Id">
+                                    Reddet
+                                </button>
+                            }
+                            @if (app.Status is AppointmentStatus.Approved or AppointmentStatus.Completed)
+                            {
+                                <button type="button" class="btn btn-sm btn-vet" data-bs-toggle="modal" data-bs-target="#noteModal-@app.Id">
+                                    Muayene Notu
+                                </button>
+                            }
+
+                            <div class="modal fade text-start" id="rejectModal-@app.Id" tabindex="-1">
+                                <div class="modal-dialog">
+                                    <form asp-action="Reject" asp-route-id="@app.Id" method="post" class="modal-content">
+                                        <div class="modal-header">
+                                            <h5 class="modal-title">Randevuyu Reddet (#@app.Id)</h5>
+                                            <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                                        </div>
+                                        <div class="modal-body">
+                                            <label class="form-label">Ret Nedeni</label>
+                                            <textarea name="rejectionReason" class="form-control" rows="3" placeholder="Opsiyonel açıklama..."></textarea>
+                                        </div>
+                                        <div class="modal-footer">
+                                            <button type="submit" class="btn btn-danger">Reddet</button>
+                                        </div>
+                                    </form>
+                                </div>
+                            </div>
+
+                            <div class="modal fade text-start" id="noteModal-@app.Id" tabindex="-1">
+                                <div class="modal-dialog">
+                                    <form asp-action="Complete" asp-route-id="@app.Id" method="post" class="modal-content">
+                                        <div class="modal-header">
+                                            <h5 class="modal-title">Muayene Notu — @app.PetName</h5>
+                                            <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                                        </div>
+                                        <div class="modal-body">
+                                            <label class="form-label">Muayene Bulguları ve Notlar</label>
+                                            <textarea name="examinationNote" class="form-control" rows="4" required>@app.ExaminationNote</textarea>
+                                        </div>
+                                        <div class="modal-footer">
+                                            <button type="submit" class="btn btn-vet">Kaydet ve Tamamla</button>
+                                        </div>
+                                    </form>
+                                </div>
+                            </div>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>

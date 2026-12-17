@@ -1,0 +1,75 @@
+@model List<VeterinarianDto>
+@{
+    ViewData["Title"] = "Veteriner Hekimlerimiz";
+    var clinics = ViewBag.Clinics as List<ClinicDto> ?? [];
+    var specs = ViewBag.Specializations as List<Specialization> ?? [];
+    int? selectedClinic = ViewBag.SelectedClinicId;
+    int? selectedSpec = ViewBag.SelectedSpecializationId;
+}
+
+<div class="mb-4">
+    <h1 class="h3 fw-bold mb-1">Veteriner Hekimlerimiz</h1>
+    <p class="text-muted">Uzmanlık alanı ve kliniğe göre hekimlerimizi filtreleyebilirsiniz.</p>
+</div>
+
+<form method="get" class="card border-0 shadow-sm mb-4">
+    <div class="card-body row g-3 align-items-end">
+        <div class="col-md-5">
+            <label class="form-label small fw-semibold">Klinik</label>
+            <select name="clinicId" class="form-select">
+                <option value="">Tüm Klinikler</option>
+                @foreach (var c in clinics)
+                {
+                    <option value="@c.Id" selected="@(selectedClinic == c.Id)">@c.Name</option>
+                }
+            </select>
+        </div>
+        <div class="col-md-5">
+            <label class="form-label small fw-semibold">Uzmanlık Alanı</label>
+            <select name="specializationId" class="form-select">
+                <option value="">Tüm Uzmanlıklar</option>
+                @foreach (var s in specs)
+                {
+                    <option value="@s.Id" selected="@(selectedSpec == s.Id)">@s.Name</option>
+                }
+            </select>
+        </div>
+        <div class="col-md-2 d-grid">
+            <button type="submit" class="btn btn-vet"><i class="bi bi-funnel me-1"></i>Filtrele</button>
+        </div>
+    </div>
+</form>
+
+<div class="row g-4">
+    @foreach (var vet in Model)
+    {
+        <div class="col-md-6 col-lg-4">
+            <div class="card h-100 border-0 shadow-sm card-hover">
+                <div class="card-body d-flex flex-column">
+                    <h5 class="fw-bold text-vet mb-1">@vet.DisplayName</h5>
+                    <p class="small text-muted mb-2"><i class="bi bi-hospital me-1"></i>@vet.ClinicName</p>
+                    <div class="mb-2">
+                        @foreach (var spec in vet.Specializations)
+                        {
+                            <span class="badge bg-vet-soft text-vet border me-1 mb-1">@spec</span>
+                        }
+                    </div>
+                    <p class="small text-muted">@vet.Bio</p>
+                    <div class="mt-auto pt-2 border-top">
+                        <div class="small fw-semibold mb-1">Verebildiği Hizmetler:</div>
+                        <div class="small text-muted mb-2">
+                            @string.Join(", ", vet.Services.Select(s => s.Name))
+                        </div>
+                        <div class="small fw-semibold mb-1">Müsaitlik:</div>
+                        <ul class="list-unstyled small text-muted mb-0">
+                            @foreach (var av in vet.Availabilities)
+                            {
+                                <li>@av.DayName: @av.StartTime - @av.EndTime</li>
+                            }
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        </div>
+    }
+</div>

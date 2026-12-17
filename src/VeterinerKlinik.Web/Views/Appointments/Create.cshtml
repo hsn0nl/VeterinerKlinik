@@ -1,0 +1,171 @@
+@model AppointmentFormViewModel
+@{
+    ViewData["Title"] = "Yeni Randevu Al";
+    var pets = ViewBag.Pets as List<PetDto> ?? [];
+    var services = ViewBag.Services as List<ServiceDto> ?? [];
+    var vets = ViewBag.Veterinarians as List<VeterinarianDto> ?? [];
+}
+
+<div class="row justify-content-center">
+    <div class="col-lg-9">
+        <div class="card border-0 shadow-sm">
+            <div class="card-body p-4">
+                <h2 class="h4 fw-bold text-vet mb-1">Yeni Randevu Oluştur</h2>
+                <p class="text-muted small mb-4">Hizmet ve tarih seçtiğinizde sistem REST API üzerinden uygun hekim ve boş saatleri otomatik listeler.</p>
+
+                <form asp-action="Create" method="post">
+                    <div asp-validation-summary="ModelOnly" class="alert alert-danger py-2 small"></div>
+
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label asp-for="PetId" class="form-label"></label>
+                            <select asp-for="PetId" class="form-select">
+                                <option value="">Evcil hayvan seçiniz...</option>
+                                @foreach (var p in pets)
+                                {
+                                    <option value="@p.Id">@p.Name (@p.Species)</option>
+                                }
+                            </select>
+                            <span asp-validation-for="PetId" class="text-danger small"></span>
+                        </div>
+
+                        <div class="col-md-6">
+                            <label asp-for="ServiceId" class="form-label"></label>
+                            <select asp-for="ServiceId" id="serviceSelect" class="form-select">
+                                <option value="">Hizmet seçiniz...</option>
+                                @foreach (var s in services)
+                                {
+                                    <option value="@s.Id">@s.ClinicName - @s.Name (@s.DurationMinutes dk / @s.Price.ToString("N0") ₺)</option>
+                                }
+                            </select>
+                            <span asp-validation-for="ServiceId" class="text-danger small"></span>
+                        </div>
+
+                        <div class="col-md-4">
+                            <label asp-for="AppointmentDate" class="form-label"></label>
+                            <input asp-for="AppointmentDate" id="dateInput" type="date" class="form-control" min="@DateTime.Today.ToString("yyyy-MM-dd")" />
+                            <span asp-validation-for="AppointmentDate" class="text-danger small"></span>
+                        </div>
+
+                        <div class="col-md-4">
+                            <label asp-for="VeterinarianId" class="form-label"></label>
+                            <select asp-for="VeterinarianId" id="vetSelect" class="form-select">
+                                <option value="">Hekim seçiniz...</option>
+                                @foreach (var v in vets)
+                                {
+                                    <option value="@v.Id">@v.DisplayName (@v.ClinicName)</option>
+                                }
+                            </select>
+                            <span asp-validation-for="VeterinarianId" class="text-danger small"></span>
+                        </div>
+
+                        <div class="col-md-4">
+                            <label asp-for="AppointmentTime" class="form-label"></label>
+                            <input asp-for="AppointmentTime" id="timeInput" type="time" class="form-control" />
+                            <span asp-validation-for="AppointmentTime" class="text-danger small"></span>
+                        </div>
+                    </div>
+
+                    <div class="mt-4">
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <h6 class="fw-bold mb-0"><i class="bi bi-clock-history text-vet me-1"></i>Uygun Hekimler ve Boş Saatler</h6>
+                            <button type="button" id="refreshSlotsBtn" class="btn btn-sm btn-outline-secondary">
+                                <i class="bi bi-arrow-clockwise me-1"></i>Saatleri Sorgula
+                            </button>
+                        </div>
+                        <div id="slotsContainer" class="border rounded p-3 bg-light small text-muted">
+                            Hizmet ve tarih seçtiğinizde uygun saatler burada listelenecektir.
+                        </div>
+                    </div>
+
+                    <div class="mt-4 d-flex gap-2">
+                        <button type="submit" class="btn btn-vet px-4">Randevu Talebi Oluştur</button>
+                        <a asp-action="Index" class="btn btn-outline-secondary">İptal</a>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+    <script>
+        (function () {
+            const serviceSelect = document.getElementById('serviceSelect');
+            const dateInput = document.getElementById('dateInput');
+            const vetSelect = document.getElementById('vetSelect');
+            const timeInput = document.getElementById('timeInput');
+            const slotsContainer = document.getElementById('slotsContainer');
+            const refreshBtn = document.getElementById('refreshSlotsBtn');
+
+            async function loadAvailableSlots() {
+                const serviceId = serviceSelect.value;
+                const dateVal = dateInput.value;
+
+                if (!serviceId || !dateVal) {
+                    slotsContainer.innerHTML = 'Uygun saatleri görmek için hizmet ve tarih seçiniz.';
+                    return;
+                }
+
+                slotsContainer.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Uygun saatler kontrol ediliyor...';
+
+                try {
+                    const resp = await fetch(`/api/veterinarians/available?serviceId=${encodeURIComponent(serviceId)}&date=${encodeURIComponent(dateVal)}`);
+                    const data = await resp.json();
+
+                    if (!resp.ok) {
+                        slotsContainer.innerHTML = `<span class="text-danger">${data.error || 'Uygunluk sorgulanamadı.'}</span>`;
+                        return;
+                    }
+
+                    if (!Array.isArray(data) || data.length === 0) {
+                        slotsContainer.innerHTML = '<span class="text-warning-emphasis">Seçilen tarihte bu hizmet için boş randevu saati bulunamadı.</span>';
+                        return;
+                    }
+
+                    slotsContainer.innerHTML = '';
+                    data.forEach(vet => {
+                        const card = document.createElement('div');
+                        card.className = 'mb-3 pb-2 border-bottom';
+
+                        const title = document.createElement('div');
+                        title.className = 'fw-bold text-dark mb-2';
+                        title.textContent = `${vet.veterinarianName} — ${vet.clinicName} (${vet.durationMinutes} dk)`;
+                        card.appendChild(title);
+
+                        const btnGroup = document.createElement('div');
+                        btnGroup.className = 'd-flex flex-wrap gap-2';
+
+                        vet.availableSlots.forEach(slot => {
+                            const btn = document.createElement('button');
+                            btn.type = 'button';
+                            btn.className = 'btn btn-sm btn-outline-success slot-btn';
+                            btn.textContent = `${slot.startTime} - ${slot.endTime}`;
+                            btn.addEventListener('click', () => {
+                                document.querySelectorAll('.slot-btn').forEach(b => b.classList.remove('active'));
+                                btn.classList.add('active');
+                                vetSelect.value = vet.veterinarianId;
+                                timeInput.value = slot.startTime;
+                            });
+                            btnGroup.appendChild(btn);
+                        });
+
+                        card.appendChild(btnGroup);
+                        slotsContainer.appendChild(card);
+                    });
+                } catch {
+                    slotsContainer.innerHTML = '<span class="text-danger">Sunucuya bağlanılamadı.</span>';
+                }
+            }
+
+            serviceSelect.addEventListener('change', loadAvailableSlots);
+            dateInput.addEventListener('change', loadAvailableSlots);
+            refreshBtn.addEventListener('click', loadAvailableSlots);
+
+            if (serviceSelect.value && dateInput.value) {
+                loadAvailableSlots();
+            }
+        })();
+    </script>
+}

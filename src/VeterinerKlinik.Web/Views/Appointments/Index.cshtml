@@ -1,0 +1,71 @@
+@model List<AppointmentDto>
+@{
+    ViewData["Title"] = "Randevularım";
+}
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h1 class="h3 fw-bold mb-1">Randevularım</h1>
+        <p class="text-muted mb-0">Aldığınız randevuları, onay durumlarını ve hekim muayene notlarını takip edin.</p>
+    </div>
+    <a asp-action="Create" class="btn btn-vet"><i class="bi bi-calendar-plus me-1"></i>Yeni Randevu Al</a>
+</div>
+
+<div class="card border-0 shadow-sm">
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th>Tarih / Saat</th>
+                    <th>Evcil Hayvan</th>
+                    <th>Hizmet</th>
+                    <th>Hekim / Klinik</th>
+                    <th>Süre &amp; Ücret</th>
+                    <th>Durum</th>
+                    <th class="text-end">İşlemler</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (Model.Count == 0)
+                {
+                    <tr><td colspan="7" class="text-center text-muted py-4">Henüz randevunuz bulunmamaktadır.</td></tr>
+                }
+                @foreach (var app in Model)
+                {
+                    <tr>
+                        <td>
+                            <div class="fw-semibold">@app.StartDateTime.ToString("dd.MM.yyyy")</div>
+                            <div class="small text-muted">@app.StartDateTime.ToString("HH:mm") - @app.EndDateTime.ToString("HH:mm")</div>
+                        </td>
+                        <td class="fw-semibold">@app.PetName</td>
+                        <td>@app.ServiceName</td>
+                        <td>
+                            <div>@app.VeterinarianName</div>
+                            <div class="small text-muted">@app.ClinicName</div>
+                        </td>
+                        <td>
+                            <div>@app.DurationMinutes dk</div>
+                            <div class="small fw-semibold text-vet">@app.Fee.ToString("N2") ₺</div>
+                        </td>
+                        <td>
+                            <span class="badge @TurkishDisplayHelper.GetStatusBadgeClass(app.Status)">@app.StatusText</span>
+                        </td>
+                        <td class="text-end">
+                            <a asp-action="Details" asp-route-id="@app.Id" class="btn btn-sm btn-outline-primary">Detay</a>
+                            @if (app.Status == AppointmentStatus.Pending || User.IsAdmin())
+                            {
+                                <a asp-action="Edit" asp-route-id="@app.Id" class="btn btn-sm btn-outline-secondary"><i class="bi bi-pencil"></i></a>
+                            }
+                            @if (app.Status != AppointmentStatus.Completed || User.IsAdmin())
+                            {
+                                <form asp-action="Delete" asp-route-id="@app.Id" method="post" class="d-inline" onsubmit="return confirm('Randevuyu iptal etmek/silmek istediğinize emin misiniz?');">
+                                    <button type="submit" class="btn btn-sm btn-outline-danger"><i class="bi bi-trash"></i></button>
+                                </form>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>

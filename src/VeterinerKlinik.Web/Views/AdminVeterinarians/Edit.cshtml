@@ -1,0 +1,86 @@
+@model VeterinarianEditViewModel
+@{
+    ViewData["Title"] = "Veteriner Hekim Düzenle";
+    var clinics = ViewBag.Clinics as List<ClinicDto> ?? [];
+    var specs = ViewBag.Specializations as List<Specialization> ?? [];
+    var services = ViewBag.Services as List<ServiceDto> ?? [];
+}
+
+<div class="row justify-content-center">
+    <div class="col-lg-8">
+        <div class="card border-0 shadow-sm">
+            <div class="card-body p-4">
+                <h2 class="h4 fw-bold text-vet mb-3">Veteriner Hekim Bilgilerini Güncelle</h2>
+                <form asp-action="Edit" asp-route-id="@Model.Id" method="post">
+                    <input type="hidden" asp-for="Id" />
+                    <div asp-validation-summary="ModelOnly" class="alert alert-danger py-2 small"></div>
+                    <div class="row g-3">
+                        <div class="col-md-4">
+                            <label asp-for="Title" class="form-label"></label>
+                            <input asp-for="Title" class="form-control" />
+                            <span asp-validation-for="Title" class="text-danger small"></span>
+                        </div>
+                        <div class="col-md-8">
+                            <label asp-for="FullName" class="form-label"></label>
+                            <input asp-for="FullName" class="form-control" />
+                            <span asp-validation-for="FullName" class="text-danger small"></span>
+                        </div>
+                        <div class="col-12">
+                            <label asp-for="ClinicId" class="form-label"></label>
+                            <select asp-for="ClinicId" class="form-select">
+                                @foreach (var c in clinics)
+                                {
+                                    <option value="@c.Id">@c.Name</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="col-12">
+                            <label asp-for="Bio" class="form-label"></label>
+                            <textarea asp-for="Bio" rows="2" class="form-control"></textarea>
+                        </div>
+                        <div class="col-12">
+                            <div class="form-check">
+                                <input asp-for="IsActive" class="form-check-input" />
+                                <label asp-for="IsActive" class="form-check-label"></label>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold">Uzmanlık Alanları</label>
+                            <div class="border rounded p-2">
+                                @foreach (var sp in specs)
+                                {
+                                    <div class="form-check">
+                                        <input type="checkbox" class="form-check-input" name="SelectedSpecializationIds" value="@sp.Id"
+                                               checked="@Model.SelectedSpecializationIds.Contains(sp.Id)" />
+                                        <label class="form-check-label small">@sp.Name</label>
+                                    </div>
+                                }
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold">Verebildiği Hizmetler</label>
+                            <div class="border rounded p-2" style="max-height:200px;overflow:auto;">
+                                @foreach (var srv in services)
+                                {
+                                    <div class="form-check">
+                                        <input type="checkbox" class="form-check-input" name="SelectedServiceIds" value="@srv.Id"
+                                               checked="@Model.SelectedServiceIds.Contains(srv.Id)" />
+                                        <label class="form-check-label small">@srv.ClinicName — @srv.Name</label>
+                                    </div>
+                                }
+                            </div>
+                        </div>
+                    </div>
+                    <div class="mt-4 d-flex gap-2">
+                        <button type="submit" class="btn btn-vet">Güncelle</button>
+                        <a asp-action="Index" class="btn btn-outline-secondary">İptal</a>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

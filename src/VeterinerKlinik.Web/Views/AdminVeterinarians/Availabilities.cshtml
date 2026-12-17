@@ -1,0 +1,78 @@
+@model AvailabilityFormViewModel
+@{
+    ViewData["Title"] = "Hekim Müsaitlik Saatleri";
+    var availabilities = ViewBag.Availabilities as List<VeterinarianAvailabilityDto> ?? [];
+}
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h1 class="h3 fw-bold mb-1">@Model.VeterinarianName — Müsaitlik Saatleri</h1>
+    </div>
+    <a asp-action="Index" class="btn btn-outline-secondary">Hekimlere Dön</a>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-5">
+        <div class="card border-0 shadow-sm">
+            <div class="card-body">
+                <h5 class="fw-bold mb-3">Yeni Müsaitlik Aralığı Ekle</h5>
+                <form asp-action="AddAvailability" method="post">
+                    <input type="hidden" asp-for="VeterinarianId" />
+                    <div class="mb-3">
+                        <label asp-for="DayOfWeek" class="form-label"></label>
+                        <select asp-for="DayOfWeek" class="form-select">
+                            @foreach (DayOfWeek day in new[] { DayOfWeek.Monday, DayOfWeek.Tuesday, DayOfWeek.Wednesday, DayOfWeek.Thursday, DayOfWeek.Friday, DayOfWeek.Saturday, DayOfWeek.Sunday })
+                            {
+                                <option value="@day">@TurkishDisplayHelper.GetDayName(day)</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="row g-2 mb-3">
+                        <div class="col-6">
+                            <label asp-for="StartTime" class="form-label"></label>
+                            <input asp-for="StartTime" type="time" class="form-control" />
+                        </div>
+                        <div class="col-6">
+                            <label asp-for="EndTime" class="form-label"></label>
+                            <input asp-for="EndTime" type="time" class="form-control" />
+                        </div>
+                    </div>
+                    <button type="submit" class="btn btn-vet w-100">Saat Aralığı Ekle</button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-7">
+        <div class="card border-0 shadow-sm">
+            <div class="card-header bg-white fw-bold">Tanımlı Müsaitlik Saatleri</div>
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Gün</th>
+                            <th>Saat Aralığı</th>
+                            <th class="text-end">Sil</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var av in availabilities)
+                        {
+                            <tr>
+                                <td class="fw-semibold">@av.DayName</td>
+                                <td>@av.StartTime - @av.EndTime</td>
+                                <td class="text-end">
+                                    <form asp-action="DeleteAvailability" method="post" onsubmit="return confirm('Silmek istediğinize emin misiniz?');">
+                                        <input type="hidden" name="veterinarianId" value="@Model.VeterinarianId" />
+                                        <input type="hidden" name="availabilityId" value="@av.Id" />
+                                        <button type="submit" class="btn btn-sm btn-outline-danger"><i class="bi bi-trash"></i></button>
+                                    </form>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>

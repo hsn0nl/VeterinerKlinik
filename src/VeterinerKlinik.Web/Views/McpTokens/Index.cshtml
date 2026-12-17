@@ -1,0 +1,104 @@
+@model List<McpTokenDto>
+@{
+    ViewData["Title"] = "MCP Erişim Anahtarlarım";
+    var newToken = TempData["NewMcpToken"] as string;
+    var mcpEndpoint = $"{Context.Request.Scheme}://{Context.Request.Host}/mcp";
+}
+
+<div class="mb-4">
+    <h1 class="h3 fw-bold mb-1"><i class="bi bi-robot text-vet me-2"></i>MCP (Model Context Protocol) Erişim Anahtarlarım</h1>
+    <p class="text-muted mb-0">
+        Yapay zekâ asistanlarının (Claude Desktop, VS Code, MCP Inspector) yalnızca sizin hesabınıza ait evcil hayvan ve randevu verilerine güvenli erişebilmesi için kişisel Bearer anahtarı oluşturabilirsiniz.
+    </p>
+</div>
+
+@if (!string.IsNullOrEmpty(newToken))
+{
+    <div class="alert alert-warning border-warning shadow-sm">
+        <h6 class="fw-bold mb-1"><i class="bi bi-key-fill me-1"></i>Yeni MCP Erişim Anahtarınız (Lütfen Kopyalayın)</h6>
+        <p class="small mb-2">Güvenlik nedeniyle bu anahtar veritabanında yalnızca SHA-256 özeti olarak saklanır ve bir daha gösterilmez:</p>
+        <div class="input-group">
+            <input type="text" id="createdTokenInput" class="form-control font-monospace" value="@newToken" readonly />
+            <button type="button" class="btn btn-dark" onclick="navigator.clipboard.writeText(document.getElementById('createdTokenInput').value)">Kopyala</button>
+        </div>
+    </div>
+}
+
+<div class="row g-4">
+    <div class="col-lg-5">
+        <div class="card border-0 shadow-sm mb-4">
+            <div class="card-body">
+                <h5 class="fw-bold mb-3">Yeni Anahtar Oluştur</h5>
+                <form asp-action="Create" method="post">
+                    <div class="mb-3">
+                        <label for="name" class="form-label">Anahtar Adı</label>
+                        <input id="name" name="name" class="form-control" placeholder="Örn: MCP Inspector veya VS Code" required maxlength="100" />
+                    </div>
+                    <button type="submit" class="btn btn-vet w-100">Anahtar Üret</button>
+                </form>
+            </div>
+        </div>
+
+        <div class="card border-0 shadow-sm">
+            <div class="card-body">
+                <h6 class="fw-bold mb-2">İstemci Bağlantı Bilgileri</h6>
+                <div class="small text-muted mb-2"><strong>MCP Endpoint (Streamable HTTP):</strong></div>
+                <code class="d-block bg-light p-2 rounded mb-3">@mcpEndpoint</code>
+                <div class="small text-muted mb-1"><strong>Yetkilendirme Başlığı:</strong></div>
+                <code class="d-block bg-light p-2 rounded mb-3">Authorization: Bearer &lt;ANAHTARINIZ&gt;</code>
+                <div class="small text-muted">
+                    <strong>Sunulan Araçlar:</strong> <code>hizmetleri_listele</code>, <code>hayvanlarimi_listele</code>, <code>uygun_saatler</code>, <code>asi_takvimi</code>, <code>randevu_olustur</code>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-7">
+        <div class="card border-0 shadow-sm">
+            <div class="card-header bg-white fw-bold">Kayıtlı Anahtarlarım</div>
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Ad</th>
+                            <th>Oluşturulma</th>
+                            <th>Durum</th>
+                            <th class="text-end">İşlem</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @if (Model.Count == 0)
+                        {
+                            <tr><td colspan="4" class="text-center text-muted py-4">Henüz MCP anahtarı oluşturmadınız.</td></tr>
+                        }
+                        @foreach (var t in Model)
+                        {
+                            <tr>
+                                <td class="fw-semibold">@t.Name</td>
+                                <td class="small">@t.CreatedAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm")</td>
+                                <td>
+                                    @if (t.IsRevoked)
+                                    {
+                                        <span class="badge bg-secondary">İptal Edildi</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge bg-success">Aktif</span>
+                                    }
+                                </td>
+                                <td class="text-end">
+                                    @if (!t.IsRevoked)
+                                    {
+                                        <form asp-action="Revoke" asp-route-id="@t.Id" method="post" onsubmit="return confirm('Bu anahtarı iptal etmek istediğinize emin misiniz?');">
+                                            <button type="submit" class="btn btn-sm btn-outline-danger">İptal Et</button>
+                                        </form>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>

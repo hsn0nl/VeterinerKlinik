@@ -1,0 +1,89 @@
+@model List<ClinicDto>
+@{
+    ViewData["Title"] = "Klinikler ve Hizmetler";
+}
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h1 class="h3 fw-bold mb-1">Kliniklerimiz, Çalışma Saatleri ve Hizmetler</h1>
+        <p class="text-muted mb-0">Her kliniğin haftalık çalışma düzeni ve sunduğu hizmetlerin süre/ücret bilgileri.</p>
+    </div>
+</div>
+
+@foreach (var clinic in Model)
+{
+    <div class="card border-0 shadow-sm mb-4">
+        <div class="card-header bg-white py-3">
+            <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center">
+                <div>
+                    <h4 class="fw-bold text-vet mb-1">@clinic.Name</h4>
+                    <div class="text-muted small">
+                        <span class="me-3"><i class="bi bi-geo-alt me-1"></i>@clinic.Address</span>
+                        <span><i class="bi bi-telephone me-1"></i>@clinic.Phone</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="card-body">
+            @if (!string.IsNullOrWhiteSpace(clinic.Description))
+            {
+                <p class="text-muted">@clinic.Description</p>
+            }
+
+            <div class="row g-4">
+                <div class="col-lg-5">
+                    <h6 class="fw-bold mb-2"><i class="bi bi-clock me-1 text-vet"></i>Çalışma Saatleri</h6>
+                    <ul class="list-group list-group-flush small border rounded">
+                        @foreach (var wh in clinic.WorkingHours)
+                        {
+                            <li class="list-group-item d-flex justify-content-between">
+                                <span class="fw-semibold">@wh.DayName</span>
+                                @if (wh.IsClosed)
+                                {
+                                    <span class="badge bg-secondary">Kapalı</span>
+                                }
+                                else
+                                {
+                                    <span>@wh.OpenTime - @wh.CloseTime</span>
+                                }
+                            </li>
+                        }
+                    </ul>
+                </div>
+                <div class="col-lg-7">
+                    <h6 class="fw-bold mb-2"><i class="bi bi-list-check me-1 text-vet"></i>Sunulan Hizmetler</h6>
+                    <div class="table-responsive">
+                        <table class="table table-sm table-hover align-middle border rounded">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>Hizmet</th>
+                                    <th>Süre</th>
+                                    <th>Ücret</th>
+                                    <th class="text-end">İşlem</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var srv in clinic.Services)
+                                {
+                                    <tr>
+                                        <td>
+                                            <div class="fw-semibold">@srv.Name</div>
+                                            <div class="small text-muted">@srv.Description</div>
+                                        </td>
+                                        <td>@srv.DurationMinutes dk</td>
+                                        <td class="fw-bold text-vet">@srv.Price.ToString("N2") ₺</td>
+                                        <td class="text-end">
+                                            <a class="btn btn-sm btn-vet" asp-controller="Appointments" asp-action="Create" asp-route-serviceId="@srv.Id">
+                                                Randevu Al
+                                            </a>
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+}

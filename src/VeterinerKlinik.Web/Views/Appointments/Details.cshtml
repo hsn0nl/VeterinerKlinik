@@ -1,0 +1,57 @@
+@model AppointmentDto
+@{
+    ViewData["Title"] = "Randevu Detayı";
+}
+
+<div class="row justify-content-center">
+    <div class="col-lg-7">
+        <div class="card border-0 shadow-sm">
+            <div class="card-header bg-white d-flex justify-content-between align-items-center py-3">
+                <h4 class="h5 fw-bold mb-0">Randevu #@Model.Id</h4>
+                <span class="badge @TurkishDisplayHelper.GetStatusBadgeClass(Model.Status)">@Model.StatusText</span>
+            </div>
+            <div class="card-body">
+                <dl class="row mb-0">
+                    <dt class="col-sm-4 text-muted">Evcil Hayvan</dt>
+                    <dd class="col-sm-8 fw-semibold">@Model.PetName</dd>
+
+                    <dt class="col-sm-4 text-muted">Hayvan Sahibi</dt>
+                    <dd class="col-sm-8">@Model.OwnerName</dd>
+
+                    <dt class="col-sm-4 text-muted">Klinik</dt>
+                    <dd class="col-sm-8">@Model.ClinicName</dd>
+
+                    <dt class="col-sm-4 text-muted">Veteriner Hekim</dt>
+                    <dd class="col-sm-8">@Model.VeterinarianName</dd>
+
+                    <dt class="col-sm-4 text-muted">Hizmet</dt>
+                    <dd class="col-sm-8">@Model.ServiceName (@Model.DurationMinutes dk)</dd>
+
+                    <dt class="col-sm-4 text-muted">Tarih / Saat</dt>
+                    <dd class="col-sm-8">@Model.StartDateTime.ToString("dd.MM.yyyy HH:mm") - @Model.EndDateTime.ToString("HH:mm")</dd>
+
+                    <dt class="col-sm-4 text-muted">Ücret</dt>
+                    <dd class="col-sm-8 fw-bold text-vet">@Model.Fee.ToString("N2") ₺</dd>
+                </dl>
+
+                @if (!string.IsNullOrWhiteSpace(Model.RejectionReason))
+                {
+                    <div class="alert alert-danger mt-3 mb-0">
+                        <strong>Ret Nedeni:</strong> @Model.RejectionReason
+                    </div>
+                }
+
+                @if (!string.IsNullOrWhiteSpace(Model.ExaminationNote))
+                {
+                    <div class="alert alert-success mt-3 mb-0">
+                        <strong>Hekim Muayene Notu:</strong>
+                        <p class="mb-0 mt-1">@Model.ExaminationNote</p>
+                    </div>
+                }
+            </div>
+            <div class="card-footer bg-white">
+                <a asp-action="Index" class="btn btn-outline-secondary btn-sm">Listeye Dön</a>
+            </div>
+        </div>
+    </div>
+</div>
