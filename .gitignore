@@ -1,0 +1,34 @@
+# .NET / Visual Studio / Rider / VS Code
+bin/
+obj/
+out/
+.vs/
+.idea/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+.vscode/
+*.swp
+
+# Gizli ayarlar, bağlantı dizeleri ve yerel veritabanı dosyaları
+appsettings.Development.json
+appsettings.Local.json
+appsettings.*.local.json
+secrets.json
+.env
+.env.*
+*.db
+*.db-shm
+*.db-wal
+*.sqlite*
+
+# Yüklenen kullanıcı dosyaları (klasör yapısı korunur)
+src/VeterinerKlinik.Web/wwwroot/uploads/pets/*
+!src/VeterinerKlinik.Web/wwwroot/uploads/pets/.gitkeep
+
+# Loglar ve geçici dosyalar
+logs/
+*.log
+Thumbs.db
+.DS_Store
