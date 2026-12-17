@@ -1,0 +1,113 @@
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
+using VeterinerKlinik.Web.Data;
+using VeterinerKlinik.Web.Models.Entities;
+using VeterinerKlinik.Web.Security;
+using VeterinerKlinik.Web.Services.Implementations;
+using VeterinerKlinik.Web.Services.Interfaces;
+
+var builder = WebApplication.CreateBuilder(args);
+
+var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
+    ?? throw new InvalidOperationException("ConnectionStrings:DefaultConnection bulunamadı.");
+
+builder.Services.AddDbContext<ApplicationDbContext>(options =>
+    options.UseNpgsql(connectionString));
+
+builder.Services.AddIdentity<ApplicationUser, IdentityRole>(options =>
+    {
+        // Admin kullanıcısı için ödev gereği belirlenen 'sau' şifresi ile uyumlu politika;
+        // normal üye kayıtlarında ViewModel tarafında en az 6 karakter zorunluluğu uygulanır.
+        options.Password.RequiredLength = 3;
+        options.Password.RequireDigit = false;
+        options.Password.RequireUppercase = false;
+        options.Password.RequireNonAlphanumeric = false;
+        options.Password.RequireLowercase = true;
+        options.User.RequireUniqueEmail = true;
+    })
+    .AddEntityFrameworkStores<ApplicationDbContext>()
+    .AddDefaultTokenProviders();
+
+builder.Services.ConfigureApplicationCookie(options =>
+{
+    options.LoginPath = "/Account/Login";
+    options.LogoutPath = "/Account/Logout";
+    options.AccessDeniedPath = "/Account/AccessDenied";
+});
+
+builder.Services.AddAuthentication()
+    .AddScheme<AuthenticationSchemeOptions, McpBearerAuthenticationHandler>(
+        McpBearerAuthenticationHandler.SchemeName,
+        _ => { });
+
+builder.Services.AddAuthorization(options =>
+{
+    options.AddPolicy("McpPolicy", policy =>
+    {
+        policy.AddAuthenticationSchemes(McpBearerAuthenticationHandler.SchemeName);
+        policy.RequireAuthenticatedUser();
+    });
+
+    options.AddPolicy("ApiOrCookie", policy =>
+    {
+        policy.AddAuthenticationSchemes(
+            IdentityConstants.ApplicationScheme,
+            McpBearerAuthenticationHandler.SchemeName);
+        policy.RequireAuthenticatedUser();
+    });
+});
+
+builder.Services.AddHttpContextAccessor();
+
+// Ortak İş Mantığı Servis Katmanı (MVC, REST API ve MCP araçları aynı servisleri kullanır)
+builder.Services.AddScoped<IClinicService, ClinicService>();
+builder.Services.AddScoped<IServiceCatalogService, ServiceCatalogService>();
+builder.Services.AddScoped<IVeterinarianService, VeterinerKlinik.Web.Services.Implementations.VeterinarianService>();
+builder.Services.AddScoped<IPetService, PetService>();
+builder.Services.AddScoped<IVaccinationService, VaccinationService>();
+builder.Services.AddScoped<IAppointmentService, AppointmentService>();
+builder.Services.AddScoped<IReportService, ReportService>();
+builder.Services.AddScoped<IMcpTokenService, McpTokenService>();
+
+builder.Services.AddControllersWithViews();
+
+builder.Services.AddMcpServer()
+    .WithHttpTransport(options =>
+    {
+        options.Stateless = true;
+    })
+    .AddAuthorizationFilters()
+    .WithToolsFromAssembly();
+
+var app = builder.Build();
+
+if (!app.Environment.IsDevelopment())
+{
+    app.UseExceptionHandler("/Home/Error");
+    app.UseHsts();
+    app.UseHttpsRedirection();
+}
+
+app.UseStaticFiles();
+app.UseRouting();
+
+app.UseAuthentication();
+app.UseAuthorization();
+
+app.MapStaticAssets();
+
+app.MapMcp("/mcp")
+    .RequireAuthorization("McpPolicy");
+
+app.MapControllerRoute(
+    name: "default",
+    pattern: "{controller=Home}/{action=Index}/{id?}")
+    .WithStaticAssets();
+
+if (!EF.IsDesignTime)
+{
+    await SeedData.InitializeAsync(app.Services);
+}
+
+app.Run();
