@@ -54,7 +54,7 @@
 
                         <div class="col-12">
                             <label asp-for="Photo" class="form-label">Yeni Fotoğraf Yükle (Opsiyonel)</label>
-                            <div class="d-flex align-items-center gap-3">
+                            <div class="d-flex flex-column flex-sm-row align-items-start align-items-sm-center gap-3">
                                 <div class="photo-preview-box" id="petPhotoPreview">
                                     @if (!string.IsNullOrEmpty(Model.ExistingPhotoPath))
                                     {

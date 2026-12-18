@@ -339,3 +339,263 @@ h1, h2, h3, .font-serif {
   color: var(--pk-muted);
   font-size: 0.84rem;
 }
+
+.pk-cell-value {
+  display: contents;
+}
+
+/* Mobil Uyumluluk: Genel taşma koruması ve tipografi */
+html, body {
+  overflow-x: clip;
+  max-width: 100%;
+}
+
+code {
+  word-break: break-word;
+  overflow-wrap: anywhere;
+}
+
+.pk-page-header {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  margin-bottom: 1.5rem;
+}
+
+@media (min-width: 576px) {
+  .pk-page-header {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+  }
+}
+
+.pk-sticky-lg {
+  position: static;
+}
+
+@media (min-width: 992px) {
+  .pk-sticky-lg {
+    position: sticky;
+    top: 5rem;
+  }
+}
+
+/* Mobil Navbar düzeni */
+@media (max-width: 991.98px) {
+  .pk-navbar .navbar-collapse {
+    padding-top: 0.75rem;
+    padding-bottom: 0.5rem;
+    border-top: 1px solid var(--pk-border);
+    margin-top: 0.65rem;
+  }
+
+  .pk-navbar .nav-link {
+    padding: 0.55rem 0.75rem;
+    border-bottom: none;
+    border-left: 3px solid transparent;
+    border-radius: 0 6px 6px 0;
+  }
+
+  .pk-navbar .nav-link.active {
+    border-bottom-color: transparent;
+    border-left-color: var(--pk-terracotta);
+    background-color: var(--pk-surface-soft);
+  }
+
+  .pk-navbar .navbar-nav.ms-auto {
+    margin-top: 0.75rem;
+    padding-top: 0.75rem;
+    border-top: 1px solid var(--pk-border);
+    align-items: stretch !important;
+  }
+
+  .pk-navbar .navbar-nav.ms-auto .btn {
+    width: 100%;
+  }
+
+  .pk-navbar .dropdown-menu {
+    border: 1px solid var(--pk-border);
+    background-color: var(--pk-surface-soft);
+    margin-bottom: 0.35rem;
+  }
+}
+
+/* Küçük ekranlarda başlık ve bileşen ölçekleri */
+@media (max-width: 767.98px) {
+  h1, .h1, .h2 {
+    font-size: 1.55rem;
+  }
+
+  .display-5 {
+    font-size: 1.9rem;
+    line-height: 1.2;
+  }
+
+  .fs-5 {
+    font-size: 1.02rem !important;
+  }
+
+  .pk-paper-panel {
+    padding: 1.25rem !important;
+  }
+
+  /* 7 günlük tarih şeridi mobilde yatay kaydırmalı */
+  .pk-date-strip {
+    display: flex;
+    overflow-x: auto;
+    gap: 0.5rem;
+    padding-bottom: 0.35rem;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .pk-date-pill {
+    flex: 0 0 74px;
+  }
+
+  /* Saat dilimi butonları mobilde 2 sütunlu rahat dokunmatik */
+  .slot-btn {
+    flex: 1 1 calc(50% - 0.5rem);
+    min-width: 0;
+    text-align: center;
+    padding: 0.45rem 0.5rem;
+  }
+
+  /* Kart tabanlı mobil listeler (tablolar < 768px) */
+  .table-responsive:has(> .pk-mobile-cards) {
+    overflow-x: visible;
+    border: 0 !important;
+    background: transparent;
+  }
+
+  .card > .table-responsive:has(> .pk-mobile-cards) {
+    padding: 0.5rem;
+    background-color: var(--pk-surface-soft);
+    border-radius: 11px;
+  }
+
+  .table.pk-mobile-cards {
+    border: 0 !important;
+    margin-bottom: 0;
+    background: transparent;
+  }
+
+  .table.pk-mobile-cards thead {
+    display: none;
+  }
+
+  .table.pk-mobile-cards,
+  .table.pk-mobile-cards tbody,
+  .table.pk-mobile-cards tr,
+  .table.pk-mobile-cards td {
+    display: block;
+    width: 100%;
+  }
+
+  .table.pk-mobile-cards tbody tr {
+    background-color: var(--pk-surface);
+    border: 1px solid var(--pk-border);
+    border-radius: 10px;
+    padding: 0.45rem 0.85rem;
+    margin-bottom: 0.65rem;
+  }
+
+  .table.pk-mobile-cards tbody tr:last-child {
+    margin-bottom: 0;
+  }
+
+  .table.pk-mobile-cards tbody td {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 0.75rem;
+    padding: 0.48rem 0;
+    border: 0;
+    border-bottom: 1px solid #F1ECE3;
+    text-align: right !important;
+    background: transparent;
+    word-break: break-word;
+  }
+
+  .table.pk-mobile-cards tbody td:last-child {
+    border-bottom: 0;
+  }
+
+  .table.pk-mobile-cards tbody td::before {
+    content: attr(data-label);
+    font-size: 0.72rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    color: var(--pk-muted);
+    text-align: left;
+    flex-shrink: 0;
+    max-width: 44%;
+    padding-top: 0.1rem;
+  }
+
+  .table.pk-mobile-cards tbody td[data-label=""]::before,
+  .table.pk-mobile-cards tbody td:not([data-label])::before {
+    display: none;
+  }
+
+  .table.pk-mobile-cards tbody td[colspan] {
+    display: block;
+    text-align: center !important;
+    padding: 1rem 0.5rem;
+  }
+
+  .table.pk-mobile-cards tbody td[colspan]::before {
+    display: none;
+  }
+
+  .table.pk-mobile-cards tbody td.pk-actions {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 0.35rem;
+    white-space: normal !important;
+    padding-top: 0.6rem;
+  }
+
+  .table.pk-mobile-cards tbody td.pk-actions::before {
+    width: 100%;
+    max-width: 100%;
+    margin-bottom: 0.15rem;
+    display: none;
+  }
+
+  .table.pk-mobile-cards tbody td .form-control-sm {
+    max-width: 150px;
+  }
+
+  .table.pk-mobile-cards tbody td > .pk-cell-value {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 0.15rem;
+    flex: 1 1 0;
+    min-width: 0;
+    max-width: 100%;
+    text-align: right;
+  }
+
+  .table.pk-mobile-cards tbody td > .pk-cell-value.pk-cell-badges {
+    flex-direction: row;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 0.25rem;
+  }
+
+  .table.pk-mobile-cards tbody td .badge {
+    white-space: normal;
+  }
+
+  .table.pk-mobile-cards tbody td > div {
+    max-width: 100%;
+  }
+
+  /* Bootstrap modallarının mobil kart içinde sola hizalı kalmasını sağla */
+  .table.pk-mobile-cards .modal {
+    text-align: left;
+  }
+}

@@ -176,7 +176,7 @@
                     const pct = Math.round((Number(item.totalRevenue) / maxRev) * 100);
                     return `
                         <div class="mb-3">
-                            <div class="d-flex justify-content-between small mb-1">
+                            <div class="d-flex flex-wrap justify-content-between gap-1 small mb-1">
                                 <span class="fw-semibold">${item.serviceName} <span class="text-muted fw-normal">(${item.clinicName})</span></span>
                                 <span class="fw-bold text-vet">${Number(item.totalRevenue).toLocaleString('tr-TR', { minimumFractionDigits: 2 })} ₺ · ${item.activeOrCompletedAppointments} işlem</span>
                             </div>
@@ -195,6 +195,10 @@
                         <td>${item.completedAppointments}</td>
                         <td class="text-end fw-bold text-vet">${Number(item.totalRevenue).toLocaleString('tr-TR', { minimumFractionDigits: 2 })} ₺</td>
                     </tr>`).join('');
+
+                if (window.applyMobileTableLabels) {
+                    window.applyMobileTableLabels(tbody.closest('table').parentElement);
+                }
             }
 
             async function fetchReport() {

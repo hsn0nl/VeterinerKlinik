@@ -55,9 +55,9 @@
 
             <div class="card mb-4">
                 <div class="card-body p-4">
-                    <div class="d-flex justify-content-between align-items-center mb-3">
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
                         <h2 class="h5 fw-bold mb-0">2. Tarih Seçimi</h2>
-                        <input asp-for="AppointmentDate" id="dateInput" type="date" class="form-control form-control-sm w-auto" min="@DateTime.Today.ToString("yyyy-MM-dd")" />
+                        <input asp-for="AppointmentDate" id="dateInput" type="date" class="form-control form-control-sm" style="max-width:170px;" min="@DateTime.Today.ToString("yyyy-MM-dd")" />
                     </div>
 
                     <div id="dateStrip" class="pk-date-strip mb-2"></div>
@@ -101,7 +101,7 @@
         </div>
 
         <div class="col-lg-4">
-            <div class="card sticky-top" style="top: 5rem;">
+            <div class="card pk-sticky-lg">
                 <div class="card-header fw-bold">Randevu Özeti</div>
                 <div class="card-body p-4">
                     <dl class="row small mb-3">

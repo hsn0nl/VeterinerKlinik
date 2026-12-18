@@ -1,6 +1,51 @@
-// İstemci tarafı fotoğraf önizleme, boyut/uzantı kontrolü ve canlı tablo filtreleme yardımcıları
+// İstemci tarafı fotoğraf önizleme, canlı tablo filtreleme ve mobil kart-tablo dönüştürücüsü
+
+window.applyMobileTableLabels = function (root) {
+    const scope = root || document;
+    scope.querySelectorAll('table.table').forEach((table) => {
+        const headers = Array.from(table.querySelectorAll('thead th')).map((th) => {
+            const clone = th.cloneNode(true);
+            clone.querySelectorAll('i, svg, .bi').forEach((el) => el.remove());
+            return clone.textContent.replace(/\s+/g, ' ').trim();
+        });
+
+        if (headers.length === 0) return;
+
+        table.classList.add('pk-mobile-cards');
+
+        table.querySelectorAll('tbody tr').forEach((tr) => {
+            const cells = Array.from(tr.children).filter((el) => el.tagName === 'TD');
+            cells.forEach((td, idx) => {
+                if (td.hasAttribute('colspan')) return;
+                const label = headers[idx] || '';
+                td.setAttribute('data-label', label);
+
+                const hasControls = td.querySelector('a.btn, button, form');
+                const lower = label.toLocaleLowerCase('tr-TR');
+                if (hasControls && (lower.includes('işlem') || lower.includes('sil') || label === '')) {
+                    td.classList.add('pk-actions');
+                    return;
+                }
+
+                // Çoklu iç elemanların mobilde yan yana sıkışmaması için tek bir sarmalayıcıya al
+                if (!td.querySelector(':scope > .pk-cell-value') && td.children.length > 1) {
+                    const wrap = document.createElement('div');
+                    wrap.className = 'pk-cell-value';
+                    const onlyBadges = Array.from(td.children).every((c) => c.classList && c.classList.contains('badge'));
+                    if (onlyBadges) wrap.classList.add('pk-cell-badges');
+                    while (td.firstChild) {
+                        wrap.appendChild(td.firstChild);
+                    }
+                    td.appendChild(wrap);
+                }
+            });
+        });
+    });
+};
 
 document.addEventListener('DOMContentLoaded', () => {
+    window.applyMobileTableLabels(document);
+
     // Fotoğraf seçildiğinde canlı önizleme ve istemci tarafı boyut/uzantı doğrulaması
     document.querySelectorAll('input[type="file"][data-photo-preview]').forEach((input) => {
         const previewSel = input.getAttribute('data-photo-preview');
@@ -16,7 +61,7 @@ document.addEventListener('DOMContentLoaded', () => {
             if (!file) return;
 
             const lower = file.name.toLowerCase();
-            const validExt = allowed.some(ext => lower.endsWith(ext));
+            const validExt = allowed.some((ext) => lower.endsWith(ext));
             if (!validExt) {
                 if (msgEl) msgEl.textContent = 'Yalnızca .jpg, .jpeg, .png veya .webp dosyaları seçebilirsiniz.';
                 input.value = '';

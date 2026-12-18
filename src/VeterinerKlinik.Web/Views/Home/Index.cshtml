@@ -84,7 +84,7 @@
 </section>
 
 <section class="mb-5">
-    <div class="d-flex justify-content-between align-items-baseline mb-3">
+    <div class="d-flex flex-wrap justify-content-between align-items-baseline gap-2 mb-3">
         <h2 class="h4 fw-bold mb-0">Kliniklerimiz</h2>
         <a asp-controller="Clinics" asp-action="Index" class="small fw-semibold text-vet text-decoration-none">
             Çalışma saatleri ve detaylar &rarr;
@@ -113,11 +113,11 @@
 <section class="mb-5">
     <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2 mb-3">
         <h2 class="h4 fw-bold mb-0">Hizmet Tarifesi</h2>
-        <div class="btn-group btn-group-sm" role="group" id="tariffFilterGroup">
-            <button type="button" class="btn btn-vet active" data-clinic-id="">Tümü</button>
+        <div class="d-flex flex-wrap gap-2" role="group" id="tariffFilterGroup">
+            <button type="button" class="btn btn-sm btn-vet active" data-clinic-id="">Tümü</button>
             @foreach (var clinic in Model.Clinics)
             {
-                <button type="button" class="btn btn-outline-pine" data-clinic-id="@clinic.Id">@clinic.Name</button>
+                <button type="button" class="btn btn-sm btn-outline-pine" data-clinic-id="@clinic.Id">@clinic.Name</button>
             }
         </div>
     </div>
@@ -159,7 +159,7 @@
 </section>
 
 <section>
-    <div class="d-flex justify-content-between align-items-baseline mb-3">
+    <div class="d-flex flex-wrap justify-content-between align-items-baseline gap-2 mb-3">
         <h2 class="h4 fw-bold mb-0">Hekim Kadromuz</h2>
         <a asp-controller="Veterinarians" asp-action="Index" class="small fw-semibold text-vet text-decoration-none">
             Tüm hekimleri filtrele &rarr;
