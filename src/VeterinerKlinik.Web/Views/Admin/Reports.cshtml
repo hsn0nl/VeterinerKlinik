@@ -3,66 +3,87 @@
     var clinics = ViewBag.Clinics as List<ClinicDto> ?? [];
 }
 
-<div class="d-flex justify-content-between align-items-center mb-4">
+<div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center mb-4 gap-2">
     <div>
-        <h1 class="h3 fw-bold mb-1">Hizmet Türüne Göre Randevu ve Ciro Raporu</h1>
-        <p class="text-muted mb-0">Bu sayfa verileri doğrudan <code>GET /api/reports/services</code> REST API ucundan LINQ gruplaması ile çeker.</p>
+        <h1 class="h2 fw-bold mb-1">Hizmet Türüne Göre Randevu ve Ciro Raporu</h1>
+        <p class="text-muted mb-0">Tarih aralığı ve kliniğe göre hizmet bazlı randevu yoğunluğu ve gelir dağılımı.</p>
     </div>
-    <a asp-action="Index" class="btn btn-outline-secondary">Admin Paneline Dön</a>
+    <a asp-action="Index" class="btn btn-outline-pine">Yönetim Özetine Dön</a>
 </div>
 
-<div class="card border-0 shadow-sm mb-4">
-    <div class="card-body row g-3 align-items-end">
-        <div class="col-md-3">
-            <label class="form-label small fw-semibold">Başlangıç Tarihi</label>
-            <input type="date" id="startDate" class="form-control" />
+<div class="card mb-4">
+    <div class="card-body">
+        <div class="d-flex flex-wrap gap-2 mb-3">
+            <button type="button" class="btn btn-sm btn-vet preset-btn" data-preset="all">Tüm Zamanlar</button>
+            <button type="button" class="btn btn-sm btn-outline-pine preset-btn" data-preset="month">Bu Ay</button>
+            <button type="button" class="btn btn-sm btn-outline-pine preset-btn" data-preset="last30">Son 30 Gün</button>
         </div>
-        <div class="col-md-3">
-            <label class="form-label small fw-semibold">Bitiş Tarihi</label>
-            <input type="date" id="endDate" class="form-control" />
-        </div>
-        <div class="col-md-4">
-            <label class="form-label small fw-semibold">Klinik</label>
-            <select id="clinicId" class="form-select">
-                <option value="">Tüm Klinikler</option>
-                @foreach (var c in clinics)
-                {
-                    <option value="@c.Id">@c.Name</option>
-                }
-            </select>
-        </div>
-        <div class="col-md-2 d-grid">
-            <button type="button" id="loadReportBtn" class="btn btn-vet">Raporu Getir</button>
+
+        <div class="row g-3 align-items-end">
+            <div class="col-md-3">
+                <label class="form-label small fw-semibold">Başlangıç Tarihi</label>
+                <input type="date" id="startDate" class="form-control" />
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small fw-semibold">Bitiş Tarihi</label>
+                <input type="date" id="endDate" class="form-control" />
+            </div>
+            <div class="col-md-4">
+                <label class="form-label small fw-semibold">Klinik</label>
+                <select id="clinicId" class="form-select">
+                    <option value="">Tüm Klinikler</option>
+                    @foreach (var c in clinics)
+                    {
+                        <option value="@c.Id">@c.Name</option>
+                    }
+                </select>
+            </div>
+            <div class="col-md-2 d-grid">
+                <button type="button" id="loadReportBtn" class="btn btn-accent">Raporu Getir</button>
+            </div>
         </div>
     </div>
 </div>
 
 <div class="row g-3 mb-4">
-    <div class="col-md-6">
-        <div class="card border-0 shadow-sm p-3">
-            <div class="text-muted small">Toplam Randevu Sayısı</div>
+    <div class="col-md-4">
+        <div class="card p-3">
+            <div class="text-muted small">Toplam Randevu</div>
             <div class="h3 fw-bold text-vet mb-0" id="grandAppointments">-</div>
         </div>
     </div>
-    <div class="col-md-6">
-        <div class="card border-0 shadow-sm p-3">
-            <div class="text-muted small">Toplam Ciro (Onaylı + Tamamlanan)</div>
-            <div class="h3 fw-bold text-success mb-0" id="grandRevenue">-</div>
+    <div class="col-md-4">
+        <div class="card p-3">
+            <div class="text-muted small">Onaylı / Tamamlanan Gelir</div>
+            <div class="h3 fw-bold text-accent mb-0" id="grandRevenue">-</div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card p-3">
+            <div class="text-muted small">Ortalama Randevu Tutarı</div>
+            <div class="h3 fw-bold mb-0" id="avgTicket">-</div>
         </div>
     </div>
 </div>
 
-<div class="card border-0 shadow-sm">
+<div class="card mb-4">
+    <div class="card-header fw-bold">Hizmet Ciro Dağılımı</div>
+    <div class="card-body" id="revenueBars">
+        <div class="text-muted small">Grafik yükleniyor...</div>
+    </div>
+</div>
+
+<div class="card">
     <div class="table-responsive">
         <table class="table table-hover align-middle mb-0">
-            <thead class="table-light">
+            <thead>
                 <tr>
                     <th>Klinik</th>
-                    <th>Hizmet</th>
-                    <th>Toplam Randevu</th>
+                    <th class="pk-sortable" data-sort="serviceName">Hizmet <i class="bi bi-arrow-down-up small"></i></th>
+                    <th class="pk-sortable" data-sort="totalAppointments">Toplam Randevu <i class="bi bi-arrow-down-up small"></i></th>
                     <th>Onaylı / Tamamlanan</th>
                     <th>Tamamlanan</th>
-                    <th class="text-end">Ciro</th>
+                    <th class="text-end pk-sortable" data-sort="totalRevenue">Ciro <i class="bi bi-arrow-down-up small"></i></th>
                 </tr>
             </thead>
             <tbody id="reportTableBody">
@@ -80,8 +101,101 @@
             const clinicSelect = document.getElementById('clinicId');
             const loadBtn = document.getElementById('loadReportBtn');
             const tbody = document.getElementById('reportTableBody');
+            const barsEl = document.getElementById('revenueBars');
             const grandApps = document.getElementById('grandAppointments');
             const grandRev = document.getElementById('grandRevenue');
+            const avgTicket = document.getElementById('avgTicket');
+
+            let currentItems = [];
+            let sortField = 'totalRevenue';
+            let sortAsc = false;
+
+            function formatIso(d) {
+                return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+            }
+
+            document.querySelectorAll('.preset-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    document.querySelectorAll('.preset-btn').forEach(b => {
+                        b.classList.remove('btn-vet');
+                        b.classList.add('btn-outline-pine');
+                    });
+                    btn.classList.remove('btn-outline-pine');
+                    btn.classList.add('btn-vet');
+
+                    const preset = btn.getAttribute('data-preset');
+                    const today = new Date();
+                    if (preset === 'all') {
+                        startInput.value = '';
+                        endInput.value = '';
+                    } else if (preset === 'month') {
+                        startInput.value = formatIso(new Date(today.getFullYear(), today.getMonth(), 1));
+                        endInput.value = formatIso(today);
+                    } else if (preset === 'last30') {
+                        const p30 = new Date(today);
+                        p30.setDate(today.getDate() - 30);
+                        startInput.value = formatIso(p30);
+                        endInput.value = formatIso(today);
+                    }
+                    fetchReport();
+                });
+            });
+
+            document.querySelectorAll('.pk-sortable').forEach(th => {
+                th.addEventListener('click', () => {
+                    const field = th.getAttribute('data-sort');
+                    if (sortField === field) {
+                        sortAsc = !sortAsc;
+                    } else {
+                        sortField = field;
+                        sortAsc = field === 'serviceName';
+                    }
+                    renderItems();
+                });
+            });
+
+            function renderItems() {
+                if (currentItems.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="6" class="text-center text-muted py-4">Seçilen kriterlere uygun kayıt bulunamadı.</td></tr>';
+                    barsEl.innerHTML = '<div class="text-muted small">Gösterilecek veri bulunmuyor.</div>';
+                    return;
+                }
+
+                const sorted = [...currentItems].sort((a, b) => {
+                    const va = a[sortField];
+                    const vb = b[sortField];
+                    if (typeof va === 'string') {
+                        return sortAsc ? va.localeCompare(vb, 'tr') : vb.localeCompare(va, 'tr');
+                    }
+                    return sortAsc ? va - vb : vb - va;
+                });
+
+                const maxRev = Math.max(...sorted.map(x => Number(x.totalRevenue)), 1);
+
+                barsEl.innerHTML = sorted.map((item, idx) => {
+                    const pct = Math.round((Number(item.totalRevenue) / maxRev) * 100);
+                    return `
+                        <div class="mb-3">
+                            <div class="d-flex justify-content-between small mb-1">
+                                <span class="fw-semibold">${item.serviceName} <span class="text-muted fw-normal">(${item.clinicName})</span></span>
+                                <span class="fw-bold text-vet">${Number(item.totalRevenue).toLocaleString('tr-TR', { minimumFractionDigits: 2 })} ₺ · ${item.activeOrCompletedAppointments} işlem</span>
+                            </div>
+                            <div class="pk-bar-track">
+                                <div class="pk-bar-fill ${idx === 0 ? 'pk-bar-fill-accent' : ''}" style="width: ${pct}%;"></div>
+                            </div>
+                        </div>`;
+                }).join('');
+
+                tbody.innerHTML = sorted.map(item => `
+                    <tr>
+                        <td class="small text-muted">${item.clinicName}</td>
+                        <td class="fw-semibold">${item.serviceName}</td>
+                        <td>${item.totalAppointments}</td>
+                        <td>${item.activeOrCompletedAppointments}</td>
+                        <td>${item.completedAppointments}</td>
+                        <td class="text-end fw-bold text-vet">${Number(item.totalRevenue).toLocaleString('tr-TR', { minimumFractionDigits: 2 })} ₺</td>
+                    </tr>`).join('');
+            }
 
             async function fetchReport() {
                 const params = new URLSearchParams();
@@ -100,27 +214,15 @@
                         return;
                     }
 
+                    currentItems = data.items || [];
+                    const activeCount = currentItems.reduce((acc, x) => acc + x.activeOrCompletedAppointments, 0);
+                    const avg = activeCount > 0 ? Number(data.grandTotalRevenue) / activeCount : 0;
+
                     grandApps.textContent = data.grandTotalAppointments;
                     grandRev.textContent = `${Number(data.grandTotalRevenue).toLocaleString('tr-TR', { minimumFractionDigits: 2 })} ₺`;
+                    avgTicket.textContent = `${avg.toLocaleString('tr-TR', { minimumFractionDigits: 2 })} ₺`;
 
-                    if (!data.items || data.items.length === 0) {
-                        tbody.innerHTML = '<tr><td colspan="6" class="text-center text-muted py-4">Seçilen kriterlere uygun kayıt bulunamadı.</td></tr>';
-                        return;
-                    }
-
-                    tbody.innerHTML = '';
-                    data.items.forEach(item => {
-                        const tr = document.createElement('tr');
-                        tr.innerHTML = `
-                            <td>${item.clinicName}</td>
-                            <td class="fw-semibold">${item.serviceName}</td>
-                            <td>${item.totalAppointments}</td>
-                            <td>${item.activeOrCompletedAppointments}</td>
-                            <td>${item.completedAppointments}</td>
-                            <td class="text-end fw-bold text-vet">${Number(item.totalRevenue).toLocaleString('tr-TR', { minimumFractionDigits: 2 })} ₺</td>
-                        `;
-                        tbody.appendChild(tr);
-                    });
+                    renderItems();
                 } catch {
                     tbody.innerHTML = '<tr><td colspan="6" class="text-center text-danger py-4">API bağlantı hatası.</td></tr>';
                 }

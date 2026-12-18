@@ -54,8 +54,25 @@
 
                         <div class="col-12">
                             <label asp-for="Photo" class="form-label">Yeni Fotoğraf Yükle (Opsiyonel)</label>
-                            <input asp-for="Photo" type="file" accept=".jpg,.jpeg,.png,.webp" class="form-control" />
-                            <span asp-validation-for="Photo" class="text-danger small"></span>
+                            <div class="d-flex align-items-center gap-3">
+                                <div class="photo-preview-box" id="petPhotoPreview">
+                                    @if (!string.IsNullOrEmpty(Model.ExistingPhotoPath))
+                                    {
+                                        <img src="@Model.ExistingPhotoPath" alt="Mevcut fotoğraf" />
+                                    }
+                                    else
+                                    {
+                                        <i class="bi bi-image text-muted fs-4"></i>
+                                    }
+                                </div>
+                                <div class="flex-grow-1">
+                                    <input asp-for="Photo" type="file" accept=".jpg,.jpeg,.png,.webp" class="form-control"
+                                           data-photo-preview="#petPhotoPreview" data-photo-error="#petPhotoError" />
+                                    <div class="form-text">En fazla 3 MB (.jpg, .png, .webp)</div>
+                                    <div id="petPhotoError" class="text-danger small"></div>
+                                    <span asp-validation-for="Photo" class="text-danger small"></span>
+                                </div>
+                            </div>
                         </div>
                     </div>
 

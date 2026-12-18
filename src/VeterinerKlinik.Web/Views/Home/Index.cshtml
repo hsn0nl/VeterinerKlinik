@@ -1,66 +1,108 @@
+@using System.Text.Json
 @model HomeViewModel
 @{
     ViewData["Title"] = "Ana Sayfa";
+    var clinicsJson = JsonSerializer.Serialize(Model.Clinics, new JsonSerializerOptions
+    {
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase
+    });
 }
 
-<section class="vet-hero p-4 p-md-5 mb-5 shadow-sm">
-    <div class="row align-items-center g-4">
-        <div class="col-lg-8">
-            <span class="badge bg-warning text-dark mb-2">ASP.NET Core MVC · PostgreSQL · REST API · MCP</span>
-            <h1 class="display-5 fw-bold mb-3">Evcil Dostlarınız İçin Güvenilir Randevu ve Sağlık Takibi</h1>
-            <p class="lead opacity-90 mb-4">
-                Kliniklerimizin çalışma saatlerini inceleyin, uzman veteriner hekimlerimizin müsait saatlerine göre
-                çakışmasız randevu alın, aşı takvimi ve muayene geçmişini tek panelden yönetin.
+<section class="pk-paper-panel p-4 p-lg-5 mb-5">
+    <div class="row align-items-center g-4 g-lg-5">
+        <div class="col-lg-7">
+            <p class="text-uppercase small fw-semibold text-accent mb-2" style="letter-spacing:0.08em;">
+                Sakarya Veteriner Ağı
+            </p>
+            <h1 class="display-5 fw-bold mb-3">
+                Evcil dostlarınız için düzenli randevu ve sağlık takibi
+            </h1>
+            <p class="text-muted fs-5 mb-4">
+                Klinik çalışma saatlerini kontrol edin, hekimlerin uygun zaman dilimlerine göre çakışmasız randevu
+                planlayın; aşı geçmişini ve muayene notlarını tek yerden takip edin.
             </p>
             <div class="d-flex flex-wrap gap-2">
                 @if (User.Identity?.IsAuthenticated == true)
                 {
-                    <a class="btn btn-warning btn-lg fw-semibold text-dark" asp-controller="Appointments" asp-action="Create">
-                        <i class="bi bi-calendar-plus me-2"></i>Hemen Randevu Al
+                    <a class="btn btn-accent btn-lg px-4" asp-controller="Appointments" asp-action="Create">
+                        Randevu Planla
                     </a>
-                    <a class="btn btn-outline-light btn-lg" asp-controller="Pets" asp-action="Index">
-                        <i class="bi bi-suit-heart me-2"></i>Evcil Hayvanlarım
+                    <a class="btn btn-outline-pine btn-lg px-4" asp-controller="Pets" asp-action="Index">
+                        Evcil Hayvanlarım
                     </a>
                 }
                 else
                 {
-                    <a class="btn btn-warning btn-lg fw-semibold text-dark" asp-controller="Account" asp-action="Register">
-                        <i class="bi bi-person-plus me-2"></i>Ücretsiz Üye Ol
+                    <a class="btn btn-accent btn-lg px-4" asp-controller="Appointments" asp-action="Create">
+                        Randevu Planla
                     </a>
-                    <a class="btn btn-outline-light btn-lg" asp-controller="Account" asp-action="Login">
-                        <i class="bi bi-box-arrow-in-right me-2"></i>Giriş Yap
+                    <a class="btn btn-outline-pine btn-lg px-4" asp-controller="Clinics" asp-action="Index">
+                        Klinikleri İncele
                     </a>
                 }
             </div>
         </div>
-        <div class="col-lg-4 text-center d-none d-lg-block">
-            <div class="bg-white bg-opacity-10 rounded-4 p-4">
-                <i class="bi bi-robot display-3 text-warning"></i>
-                <h5 class="mt-3">Yapay Zekâ (MCP) Entegrasyonu</h5>
-                <p class="small mb-0 opacity-75">
-                    "Pamuk'un bir sonraki aşısı ne zaman?" diye yapay zekâ asistanınıza sorduğunuzda yanıt doğrudan bu uygulamadan gelir.
-                </p>
+
+        <div class="col-lg-5">
+            <div class="pk-sage-box p-4" id="quickEstimator">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h2 class="h5 fw-bold mb-0">Hızlı Klinik &amp; Ücret Hesaplayıcı</h2>
+                    <span id="estOpenBadge" class="badge bg-secondary">Kontrol ediliyor</span>
+                </div>
+
+                <div class="mb-3">
+                    <label for="estClinic" class="form-label small fw-semibold">Klinik Seçin</label>
+                    <select id="estClinic" class="form-select"></select>
+                </div>
+
+                <div class="mb-3">
+                    <label for="estService" class="form-label small fw-semibold">Hizmet Seçin</label>
+                    <select id="estService" class="form-select"></select>
+                </div>
+
+                <div class="bg-white border rounded-3 p-3 mb-3 small">
+                    <div class="d-flex justify-content-between mb-1">
+                        <span class="text-muted">Bugünkü Çalışma Saati</span>
+                        <strong id="estTodayHours">-</strong>
+                    </div>
+                    <div class="d-flex justify-content-between mb-1">
+                        <span class="text-muted">İşlem Süresi</span>
+                        <strong id="estDuration">-</strong>
+                    </div>
+                    <div class="d-flex justify-content-between">
+                        <span class="text-muted">Tahmini Ücret</span>
+                        <strong class="text-vet fs-6" id="estPrice">-</strong>
+                    </div>
+                </div>
+
+                <a id="estBookLink" asp-controller="Appointments" asp-action="Create" class="btn btn-vet w-100">
+                    Bu Hizmet İçin Randevu Al
+                </a>
             </div>
         </div>
     </div>
 </section>
 
 <section class="mb-5">
-    <div class="d-flex justify-content-between align-items-center mb-3">
-        <h2 class="h4 fw-bold mb-0"><i class="bi bi-hospital text-vet me-2"></i>Kliniklerimiz</h2>
-        <a asp-controller="Clinics" asp-action="Index" class="btn btn-sm btn-outline-secondary">Tümünü Gör</a>
+    <div class="d-flex justify-content-between align-items-baseline mb-3">
+        <h2 class="h4 fw-bold mb-0">Kliniklerimiz</h2>
+        <a asp-controller="Clinics" asp-action="Index" class="small fw-semibold text-vet text-decoration-none">
+            Çalışma saatleri ve detaylar &rarr;
+        </a>
     </div>
     <div class="row g-3">
         @foreach (var clinic in Model.Clinics)
         {
             <div class="col-md-6">
-                <div class="card h-100 border-0 shadow-sm card-hover">
-                    <div class="card-body">
-                        <h5 class="card-title text-vet fw-bold">@clinic.Name</h5>
-                        <p class="text-muted small mb-2"><i class="bi bi-geo-alt me-1"></i>@clinic.Address</p>
-                        <p class="text-muted small mb-2"><i class="bi bi-telephone me-1"></i>@clinic.Phone</p>
-                        <p class="card-text small">@clinic.Description</p>
-                        <span class="badge bg-vet-soft text-vet border">@clinic.Services.Count Aktif Hizmet</span>
+                <div class="card h-100 card-hover">
+                    <div class="card-body p-4">
+                        <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+                            <h3 class="h5 fw-bold text-vet mb-0">@clinic.Name</h3>
+                            <span class="badge bg-vet-soft text-vet border">@clinic.Services.Count hizmet</span>
+                        </div>
+                        <p class="text-muted small mb-1"><i class="bi bi-geo-alt me-1"></i>@clinic.Address</p>
+                        <p class="text-muted small mb-3"><i class="bi bi-telephone me-1"></i>@clinic.Phone</p>
+                        <p class="small mb-0 text-muted">@clinic.Description</p>
                     </div>
                 </div>
             </div>
@@ -69,47 +111,72 @@
 </section>
 
 <section class="mb-5">
-    <div class="d-flex justify-content-between align-items-center mb-3">
-        <h2 class="h4 fw-bold mb-0"><i class="bi bi-list-check text-vet me-2"></i>Öne Çıkan Hizmetler</h2>
-        <a asp-controller="Clinics" asp-action="Index" class="btn btn-sm btn-outline-secondary">Detaylar</a>
+    <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2 mb-3">
+        <h2 class="h4 fw-bold mb-0">Hizmet Tarifesi</h2>
+        <div class="btn-group btn-group-sm" role="group" id="tariffFilterGroup">
+            <button type="button" class="btn btn-vet active" data-clinic-id="">Tümü</button>
+            @foreach (var clinic in Model.Clinics)
+            {
+                <button type="button" class="btn btn-outline-pine" data-clinic-id="@clinic.Id">@clinic.Name</button>
+            }
+        </div>
     </div>
-    <div class="row g-3">
-        @foreach (var srv in Model.Services)
-        {
-            <div class="col-md-6 col-lg-3">
-                <div class="card h-100 border-0 shadow-sm card-hover">
-                    <div class="card-body d-flex flex-column">
-                        <span class="badge bg-light text-secondary border align-self-start mb-2">@srv.ClinicName</span>
-                        <h6 class="fw-bold mb-1">@srv.Name</h6>
-                        <p class="text-muted small flex-grow-1">@srv.Description</p>
-                        <div class="d-flex justify-content-between align-items-center pt-2 border-top small">
-                            <span class="text-muted"><i class="bi bi-clock me-1"></i>@srv.DurationMinutes dk</span>
-                            <span class="fw-bold text-vet">@srv.Price.ToString("N2") ₺</span>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        }
+
+    <div class="card">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0" id="homeTariffTable">
+                <thead>
+                    <tr>
+                        <th>Hizmet</th>
+                        <th>Klinik</th>
+                        <th>Süre</th>
+                        <th class="text-end">Ücret</th>
+                        <th class="text-end"></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var srv in Model.Services)
+                    {
+                        <tr data-clinic-id="@srv.ClinicId">
+                            <td>
+                                <div class="fw-semibold">@srv.Name</div>
+                                <div class="small text-muted">@srv.Description</div>
+                            </td>
+                            <td class="small text-muted">@srv.ClinicName</td>
+                            <td class="small">@srv.DurationMinutes dk</td>
+                            <td class="text-end fw-bold text-vet">@srv.Price.ToString("N2") ₺</td>
+                            <td class="text-end">
+                                <a asp-controller="Appointments" asp-action="Create" asp-route-serviceId="@srv.Id" class="btn btn-sm btn-outline-pine">
+                                    Randevu
+                                </a>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
     </div>
 </section>
 
 <section>
-    <div class="d-flex justify-content-between align-items-center mb-3">
-        <h2 class="h4 fw-bold mb-0"><i class="bi bi-person-badge text-vet me-2"></i>Veteriner Hekimlerimiz</h2>
-        <a asp-controller="Veterinarians" asp-action="Index" class="btn btn-sm btn-outline-secondary">Tüm Hekimler</a>
+    <div class="d-flex justify-content-between align-items-baseline mb-3">
+        <h2 class="h4 fw-bold mb-0">Hekim Kadromuz</h2>
+        <a asp-controller="Veterinarians" asp-action="Index" class="small fw-semibold text-vet text-decoration-none">
+            Tüm hekimleri filtrele &rarr;
+        </a>
     </div>
     <div class="row g-3">
         @foreach (var vet in Model.FeaturedVeterinarians)
         {
             <div class="col-md-4">
-                <div class="card h-100 border-0 shadow-sm card-hover">
-                    <div class="card-body">
-                        <h6 class="fw-bold mb-1">@vet.DisplayName</h6>
-                        <p class="text-muted small mb-2">@vet.ClinicName</p>
-                        <div class="mb-2">
+                <div class="card h-100 card-hover">
+                    <div class="card-body p-4">
+                        <h3 class="h6 fw-bold mb-1">@vet.DisplayName</h3>
+                        <p class="small text-muted mb-2">@vet.ClinicName</p>
+                        <div class="d-flex flex-wrap gap-1 mb-2">
                             @foreach (var spec in vet.Specializations)
                             {
-                                <span class="badge bg-vet-soft text-vet border me-1 mb-1">@spec</span>
+                                <span class="badge bg-vet-soft text-vet border fw-normal">@spec</span>
                             }
                         </div>
                         <p class="small text-muted mb-0">@vet.Bio</p>
@@ -119,3 +186,88 @@
         }
     </div>
 </section>
+
+@section Scripts {
+    <script>
+        (function () {
+            const clinics = @Html.Raw(clinicsJson);
+            const clinicSel = document.getElementById('estClinic');
+            const serviceSel = document.getElementById('estService');
+            const openBadge = document.getElementById('estOpenBadge');
+            const todayHours = document.getElementById('estTodayHours');
+            const durationEl = document.getElementById('estDuration');
+            const priceEl = document.getElementById('estPrice');
+            const bookLink = document.getElementById('estBookLink');
+
+            if (clinics.length > 0) {
+                clinics.forEach(c => {
+                    const opt = document.createElement('option');
+                    opt.value = c.id;
+                    opt.textContent = c.name;
+                    clinicSel.appendChild(opt);
+                });
+
+                function updateServicesForClinic() {
+                    const clinic = clinics.find(c => String(c.id) === clinicSel.value) || clinics[0];
+                    serviceSel.innerHTML = '';
+                    clinic.services.forEach(s => {
+                        const opt = document.createElement('option');
+                        opt.value = s.id;
+                        opt.textContent = s.name;
+                        serviceSel.appendChild(opt);
+                    });
+
+                    const jsDay = new Date().getDay();
+                    const wh = clinic.workingHours.find(w => w.dayOfWeek === jsDay);
+                    if (!wh || wh.isClosed) {
+                        openBadge.className = 'badge bg-secondary';
+                        openBadge.textContent = 'Bugün Kapalı';
+                        todayHours.textContent = 'Kapalı';
+                    } else {
+                        openBadge.className = 'badge bg-success';
+                        openBadge.textContent = 'Bugün Açık';
+                        todayHours.textContent = `${wh.openTime} - ${wh.closeTime}`;
+                    }
+
+                    updateSelectedService();
+                }
+
+                function updateSelectedService() {
+                    const clinic = clinics.find(c => String(c.id) === clinicSel.value) || clinics[0];
+                    const srv = clinic.services.find(s => String(s.id) === serviceSel.value);
+                    if (!srv) {
+                        durationEl.textContent = '-';
+                        priceEl.textContent = '-';
+                        return;
+                    }
+                    durationEl.textContent = `${srv.durationMinutes} dakika`;
+                    priceEl.textContent = `${Number(srv.price).toLocaleString('tr-TR', { minimumFractionDigits: 2 })} ₺`;
+                    bookLink.href = `/Appointments/Create?serviceId=${srv.id}`;
+                }
+
+                clinicSel.addEventListener('change', updateServicesForClinic);
+                serviceSel.addEventListener('change', updateSelectedService);
+                updateServicesForClinic();
+            }
+
+            // Hizmet tarifesi klinik sekmeleri
+            const filterBtns = document.querySelectorAll('#tariffFilterGroup button');
+            const rows = document.querySelectorAll('#homeTariffTable tbody tr');
+            filterBtns.forEach(btn => {
+                btn.addEventListener('click', () => {
+                    filterBtns.forEach(b => {
+                        b.classList.remove('btn-vet', 'active');
+                        b.classList.add('btn-outline-pine');
+                    });
+                    btn.classList.remove('btn-outline-pine');
+                    btn.classList.add('btn-vet', 'active');
+
+                    const cid = btn.getAttribute('data-clinic-id');
+                    rows.forEach(r => {
+                        r.style.display = (!cid || r.getAttribute('data-clinic-id') === cid) ? '' : 'none';
+                    });
+                });
+            });
+        })();
+    </script>
+}

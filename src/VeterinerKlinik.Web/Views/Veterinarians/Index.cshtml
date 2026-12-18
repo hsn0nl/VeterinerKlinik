@@ -7,16 +7,23 @@
     int? selectedSpec = ViewBag.SelectedSpecializationId;
 }
 
-<div class="mb-4">
-    <h1 class="h3 fw-bold mb-1">Veteriner Hekimlerimiz</h1>
-    <p class="text-muted">Uzmanlık alanı ve kliniğe göre hekimlerimizi filtreleyebilirsiniz.</p>
+<div class="d-flex flex-column flex-md-row justify-content-between align-items-md-end mb-4 gap-2">
+    <div>
+        <h1 class="h2 fw-bold mb-1">Veteriner Hekimlerimiz</h1>
+        <p class="text-muted mb-0">Klinik, uzmanlık alanı ve isim aramasıyla hekimleri anında filtreleyin.</p>
+    </div>
+    <span class="badge bg-vet-soft text-vet border fs-6 fw-normal" id="vetCountBadge">@Model.Count hekim</span>
 </div>
 
-<form method="get" class="card border-0 shadow-sm mb-4">
+<div class="card mb-4">
     <div class="card-body row g-3 align-items-end">
-        <div class="col-md-5">
-            <label class="form-label small fw-semibold">Klinik</label>
-            <select name="clinicId" class="form-select">
+        <div class="col-md-4">
+            <label for="vetSearchInput" class="form-label small fw-semibold">Hekim Adı veya Hizmet Ara</label>
+            <input type="text" id="vetSearchInput" class="form-control" placeholder="Örn: Ayşe, Cerrahi, Aşı..." />
+        </div>
+        <div class="col-md-3">
+            <label for="clinicFilter" class="form-label small fw-semibold">Klinik</label>
+            <select id="clinicFilter" class="form-select">
                 <option value="">Tüm Klinikler</option>
                 @foreach (var c in clinics)
                 {
@@ -24,9 +31,9 @@
                 }
             </select>
         </div>
-        <div class="col-md-5">
-            <label class="form-label small fw-semibold">Uzmanlık Alanı</label>
-            <select name="specializationId" class="form-select">
+        <div class="col-md-3">
+            <label for="specFilter" class="form-label small fw-semibold">Uzmanlık Alanı</label>
+            <select id="specFilter" class="form-select">
                 <option value="">Tüm Uzmanlıklar</option>
                 @foreach (var s in specs)
                 {
@@ -35,32 +42,30 @@
             </select>
         </div>
         <div class="col-md-2 d-grid">
-            <button type="submit" class="btn btn-vet"><i class="bi bi-funnel me-1"></i>Filtrele</button>
+            <button type="button" id="resetVetFilterBtn" class="btn btn-outline-pine">Sıfırla</button>
         </div>
     </div>
-</form>
+</div>
 
-<div class="row g-4">
+<div class="row g-4" id="vetGrid">
     @foreach (var vet in Model)
     {
         <div class="col-md-6 col-lg-4">
-            <div class="card h-100 border-0 shadow-sm card-hover">
-                <div class="card-body d-flex flex-column">
-                    <h5 class="fw-bold text-vet mb-1">@vet.DisplayName</h5>
+            <div class="card h-100 card-hover">
+                <div class="card-body d-flex flex-column p-4">
+                    <h2 class="h5 fw-bold text-vet mb-1">@vet.DisplayName</h2>
                     <p class="small text-muted mb-2"><i class="bi bi-hospital me-1"></i>@vet.ClinicName</p>
-                    <div class="mb-2">
+                    <div class="d-flex flex-wrap gap-1 mb-2">
                         @foreach (var spec in vet.Specializations)
                         {
-                            <span class="badge bg-vet-soft text-vet border me-1 mb-1">@spec</span>
+                            <span class="badge bg-vet-soft text-vet border fw-normal">@spec</span>
                         }
                     </div>
                     <p class="small text-muted">@vet.Bio</p>
-                    <div class="mt-auto pt-2 border-top">
-                        <div class="small fw-semibold mb-1">Verebildiği Hizmetler:</div>
-                        <div class="small text-muted mb-2">
-                            @string.Join(", ", vet.Services.Select(s => s.Name))
-                        </div>
-                        <div class="small fw-semibold mb-1">Müsaitlik:</div>
+                    <div class="mt-auto pt-3 border-top">
+                        <div class="small fw-semibold mb-1">Verebildiği Hizmetler</div>
+                        <div class="small text-muted mb-2">@string.Join(", ", vet.Services.Select(s => s.Name))</div>
+                        <div class="small fw-semibold mb-1">Müsaitlik</div>
                         <ul class="list-unstyled small text-muted mb-0">
                             @foreach (var av in vet.Availabilities)
                             {
@@ -73,3 +78,101 @@
         </div>
     }
 </div>
+
+@section Scripts {
+    <script>
+        (function () {
+            const searchInput = document.getElementById('vetSearchInput');
+            const clinicFilter = document.getElementById('clinicFilter');
+            const specFilter = document.getElementById('specFilter');
+            const resetBtn = document.getElementById('resetVetFilterBtn');
+            const vetGrid = document.getElementById('vetGrid');
+            const countBadge = document.getElementById('vetCountBadge');
+
+            let cachedVets = [];
+
+            async function fetchVets() {
+                const params = new URLSearchParams();
+                if (clinicFilter.value) params.append('clinicId', clinicFilter.value);
+                if (specFilter.value) params.append('specializationId', specFilter.value);
+
+                const resp = await fetch(`/api/veterinarians?${params.toString()}`);
+                if (!resp.ok) return;
+                cachedVets = await resp.json();
+                renderVets();
+            }
+
+            function renderVets() {
+                const q = searchInput.value.trim().toLocaleLowerCase('tr-TR');
+                const filtered = cachedVets.filter(v => {
+                    if (!q) return true;
+                    const haystack = [
+                        v.displayName,
+                        v.clinicName,
+                        v.bio || '',
+                        ...(v.specializations || []),
+                        ...(v.services || []).map(s => s.name)
+                    ].join(' ').toLocaleLowerCase('tr-TR');
+                    return haystack.includes(q);
+                });
+
+                countBadge.textContent = `${filtered.length} hekim`;
+
+                if (filtered.length === 0) {
+                    vetGrid.innerHTML = '<div class="col-12"><div class="alert alert-light border text-muted">Seçilen kriterlere uygun hekim bulunamadı.</div></div>';
+                    return;
+                }
+
+                vetGrid.innerHTML = filtered.map(v => {
+                    const specsHtml = (v.specializations || [])
+                        .map(s => `<span class="badge bg-vet-soft text-vet border fw-normal">${escapeHtml(s)}</span>`)
+                        .join(' ');
+                    const servicesText = (v.services || []).map(s => escapeHtml(s.name)).join(', ');
+                    const availHtml = (v.availabilities || [])
+                        .map(a => `<li>${escapeHtml(a.dayName)}: ${escapeHtml(a.startTime)} - ${escapeHtml(a.endTime)}</li>`)
+                        .join('');
+
+                    return `
+                        <div class="col-md-6 col-lg-4">
+                            <div class="card h-100 card-hover">
+                                <div class="card-body d-flex flex-column p-4">
+                                    <h2 class="h5 fw-bold text-vet mb-1">${escapeHtml(v.displayName)}</h2>
+                                    <p class="small text-muted mb-2"><i class="bi bi-hospital me-1"></i>${escapeHtml(v.clinicName)}</p>
+                                    <div class="d-flex flex-wrap gap-1 mb-2">${specsHtml}</div>
+                                    <p class="small text-muted">${escapeHtml(v.bio || '')}</p>
+                                    <div class="mt-auto pt-3 border-top">
+                                        <div class="small fw-semibold mb-1">Verebildiği Hizmetler</div>
+                                        <div class="small text-muted mb-2">${servicesText}</div>
+                                        <div class="small fw-semibold mb-1">Müsaitlik</div>
+                                        <ul class="list-unstyled small text-muted mb-0">${availHtml}</ul>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>`;
+                }).join('');
+            }
+
+            function escapeHtml(str) {
+                return String(str).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+            }
+
+            clinicFilter.addEventListener('change', fetchVets);
+            specFilter.addEventListener('change', fetchVets);
+            searchInput.addEventListener('input', () => {
+                if (cachedVets.length === 0) {
+                    fetchVets();
+                } else {
+                    renderVets();
+                }
+            });
+            resetBtn.addEventListener('click', () => {
+                searchInput.value = '';
+                clinicFilter.value = '';
+                specFilter.value = '';
+                fetchVets();
+            });
+
+            fetchVets();
+        })();
+    </script>
+}

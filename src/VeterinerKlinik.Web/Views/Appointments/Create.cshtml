@@ -6,20 +6,23 @@
     var vets = ViewBag.Veterinarians as List<VeterinarianDto> ?? [];
 }
 
-<div class="row justify-content-center">
-    <div class="col-lg-9">
-        <div class="card border-0 shadow-sm">
-            <div class="card-body p-4">
-                <h2 class="h4 fw-bold text-vet mb-1">Yeni Randevu Oluştur</h2>
-                <p class="text-muted small mb-4">Hizmet ve tarih seçtiğinizde sistem REST API üzerinden uygun hekim ve boş saatleri otomatik listeler.</p>
+<div class="mb-4">
+    <h1 class="h2 fw-bold mb-1">Yeni Randevu Planla</h1>
+    <p class="text-muted mb-0">Evcil hayvanınızı, hizmeti ve tarihi seçin; sistem uygun hekim ve boş saat dilimlerini canlı hesaplar.</p>
+</div>
 
-                <form asp-action="Create" method="post">
-                    <div asp-validation-summary="ModelOnly" class="alert alert-danger py-2 small"></div>
+<form asp-action="Create" method="post">
+    <div asp-validation-summary="ModelOnly" class="alert alert-danger border py-2 small"></div>
 
+    <div class="row g-4 align-items-start">
+        <div class="col-lg-8">
+            <div class="card mb-4">
+                <div class="card-body p-4">
+                    <h2 class="h5 fw-bold mb-3">1. Hasta ve Hizmet Seçimi</h2>
                     <div class="row g-3">
                         <div class="col-md-6">
-                            <label asp-for="PetId" class="form-label"></label>
-                            <select asp-for="PetId" class="form-select">
+                            <label asp-for="PetId" class="form-label small fw-semibold"></label>
+                            <select asp-for="PetId" id="petSelect" class="form-select">
                                 <option value="">Evcil hayvan seçiniz...</option>
                                 @foreach (var p in pets)
                                 {
@@ -30,25 +33,54 @@
                         </div>
 
                         <div class="col-md-6">
-                            <label asp-for="ServiceId" class="form-label"></label>
+                            <label asp-for="ServiceId" class="form-label small fw-semibold"></label>
                             <select asp-for="ServiceId" id="serviceSelect" class="form-select">
                                 <option value="">Hizmet seçiniz...</option>
                                 @foreach (var s in services)
                                 {
-                                    <option value="@s.Id">@s.ClinicName - @s.Name (@s.DurationMinutes dk / @s.Price.ToString("N0") ₺)</option>
+                                    <option value="@s.Id"
+                                            data-duration="@s.DurationMinutes"
+                                            data-price="@s.Price.ToString(System.Globalization.CultureInfo.InvariantCulture)"
+                                            data-clinic="@s.ClinicName"
+                                            data-name="@s.Name">
+                                        @s.ClinicName - @s.Name (@s.DurationMinutes dk / @s.Price.ToString("N0") ₺)
+                                    </option>
                                 }
                             </select>
                             <span asp-validation-for="ServiceId" class="text-danger small"></span>
                         </div>
+                    </div>
+                </div>
+            </div>
 
-                        <div class="col-md-4">
-                            <label asp-for="AppointmentDate" class="form-label"></label>
-                            <input asp-for="AppointmentDate" id="dateInput" type="date" class="form-control" min="@DateTime.Today.ToString("yyyy-MM-dd")" />
-                            <span asp-validation-for="AppointmentDate" class="text-danger small"></span>
-                        </div>
+            <div class="card mb-4">
+                <div class="card-body p-4">
+                    <div class="d-flex justify-content-between align-items-center mb-3">
+                        <h2 class="h5 fw-bold mb-0">2. Tarih Seçimi</h2>
+                        <input asp-for="AppointmentDate" id="dateInput" type="date" class="form-control form-control-sm w-auto" min="@DateTime.Today.ToString("yyyy-MM-dd")" />
+                    </div>
 
-                        <div class="col-md-4">
-                            <label asp-for="VeterinarianId" class="form-label"></label>
+                    <div id="dateStrip" class="pk-date-strip mb-2"></div>
+                    <span asp-validation-for="AppointmentDate" class="text-danger small"></span>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-body p-4">
+                    <div class="d-flex justify-content-between align-items-center mb-3">
+                        <h2 class="h5 fw-bold mb-0">3. Uygun Hekim ve Saat</h2>
+                        <button type="button" id="refreshSlotsBtn" class="btn btn-sm btn-outline-pine">
+                            <i class="bi bi-arrow-clockwise me-1"></i>Yenile
+                        </button>
+                    </div>
+
+                    <div id="slotsContainer" class="pk-sage-box p-3 small text-muted mb-3">
+                        Hizmet ve tarih seçtiğinizde uygun hekim ve boş saatler burada listelenecektir.
+                    </div>
+
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label asp-for="VeterinarianId" class="form-label small fw-semibold"></label>
                             <select asp-for="VeterinarianId" id="vetSelect" class="form-select">
                                 <option value="">Hekim seçiniz...</option>
                                 @foreach (var v in vets)
@@ -58,46 +90,179 @@
                             </select>
                             <span asp-validation-for="VeterinarianId" class="text-danger small"></span>
                         </div>
-
-                        <div class="col-md-4">
-                            <label asp-for="AppointmentTime" class="form-label"></label>
+                        <div class="col-md-6">
+                            <label asp-for="AppointmentTime" class="form-label small fw-semibold"></label>
                             <input asp-for="AppointmentTime" id="timeInput" type="time" class="form-control" />
                             <span asp-validation-for="AppointmentTime" class="text-danger small"></span>
                         </div>
                     </div>
+                </div>
+            </div>
+        </div>
 
-                    <div class="mt-4">
-                        <div class="d-flex justify-content-between align-items-center mb-2">
-                            <h6 class="fw-bold mb-0"><i class="bi bi-clock-history text-vet me-1"></i>Uygun Hekimler ve Boş Saatler</h6>
-                            <button type="button" id="refreshSlotsBtn" class="btn btn-sm btn-outline-secondary">
-                                <i class="bi bi-arrow-clockwise me-1"></i>Saatleri Sorgula
-                            </button>
-                        </div>
-                        <div id="slotsContainer" class="border rounded p-3 bg-light small text-muted">
-                            Hizmet ve tarih seçtiğinizde uygun saatler burada listelenecektir.
-                        </div>
+        <div class="col-lg-4">
+            <div class="card sticky-top" style="top: 5rem;">
+                <div class="card-header fw-bold">Randevu Özeti</div>
+                <div class="card-body p-4">
+                    <dl class="row small mb-3">
+                        <dt class="col-5 text-muted">Evcil Hayvan</dt>
+                        <dd class="col-7 fw-semibold" id="sumPet">-</dd>
+
+                        <dt class="col-5 text-muted">Klinik</dt>
+                        <dd class="col-7" id="sumClinic">-</dd>
+
+                        <dt class="col-5 text-muted">Hizmet</dt>
+                        <dd class="col-7 fw-semibold" id="sumService">-</dd>
+
+                        <dt class="col-5 text-muted">Tarih</dt>
+                        <dd class="col-7" id="sumDate">-</dd>
+
+                        <dt class="col-5 text-muted">Hekim</dt>
+                        <dd class="col-7" id="sumVet">-</dd>
+
+                        <dt class="col-5 text-muted">Saat Aralığı</dt>
+                        <dd class="col-7 fw-semibold" id="sumTime">-</dd>
+
+                        <dt class="col-5 text-muted">Süre</dt>
+                        <dd class="col-7" id="sumDuration">-</dd>
+
+                        <dt class="col-5 text-muted">Ücret</dt>
+                        <dd class="col-7 fw-bold text-vet fs-6" id="sumPrice">-</dd>
+                    </dl>
+
+                    <div class="pk-sand-box p-3 small text-muted mb-3">
+                        Randevu talebiniz oluşturulduğunda <strong>Bekliyor</strong> durumuna alınır; hekim veya yönetici onayladığında kesinleşir.
                     </div>
 
-                    <div class="mt-4 d-flex gap-2">
-                        <button type="submit" class="btn btn-vet px-4">Randevu Talebi Oluştur</button>
-                        <a asp-action="Index" class="btn btn-outline-secondary">İptal</a>
-                    </div>
-                </form>
+                    <button type="submit" class="btn btn-accent w-100 py-2 mb-2">Randevu Talebi Oluştur</button>
+                    <a asp-action="Index" class="btn btn-outline-pine w-100">Listeye Dön</a>
+                </div>
             </div>
         </div>
     </div>
-</div>
+</form>
 
 @section Scripts {
     <partial name="_ValidationScriptsPartial" />
     <script>
         (function () {
+            const petSelect = document.getElementById('petSelect');
             const serviceSelect = document.getElementById('serviceSelect');
             const dateInput = document.getElementById('dateInput');
+            const dateStrip = document.getElementById('dateStrip');
             const vetSelect = document.getElementById('vetSelect');
             const timeInput = document.getElementById('timeInput');
             const slotsContainer = document.getElementById('slotsContainer');
             const refreshBtn = document.getElementById('refreshSlotsBtn');
+
+            const dayNamesShort = ['Paz', 'Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt'];
+            const monthNamesShort = ['Oca', 'Şub', 'Mar', 'Nis', 'May', 'Haz', 'Tem', 'Ağu', 'Eyl', 'Eki', 'Kas', 'Ara'];
+
+            function formatLocalIso(d) {
+                const y = d.getFullYear();
+                const m = String(d.getMonth() + 1).padStart(2, '0');
+                const day = String(d.getDate()).padStart(2, '0');
+                return `${y}-${m}-${day}`;
+            }
+
+            function renderDateStrip() {
+                dateStrip.innerHTML = '';
+                const today = new Date();
+                for (let i = 0; i < 7; i++) {
+                    const d = new Date(today);
+                    d.setDate(today.getDate() + i);
+                    const iso = formatLocalIso(d);
+                    const isSunday = d.getDay() === 0;
+
+                    const btn = document.createElement('button');
+                    btn.type = 'button';
+                    btn.className = 'pk-date-pill' + (dateInput.value === iso ? ' active' : '');
+                    btn.disabled = isSunday;
+                    btn.innerHTML = `
+                        <div class="pk-date-day">${dayNamesShort[d.getDay()]}</div>
+                        <div class="pk-date-num">${d.getDate()}</div>
+                        <div class="pk-date-sub">${isSunday ? 'Kapalı' : monthNamesShort[d.getMonth()]}</div>
+                    `;
+                    btn.addEventListener('click', () => {
+                        dateInput.value = iso;
+                        renderDateStrip();
+                        loadAvailableSlots();
+                        updateSummary();
+                    });
+                    dateStrip.appendChild(btn);
+                }
+            }
+
+            function addMinutesToTime(hhmm, mins) {
+                if (!hhmm || !hhmm.includes(':')) return '';
+                const [h, m] = hhmm.split(':').map(Number);
+                const total = h * 60 + m + mins;
+                const eh = String(Math.floor(total / 60) % 24).padStart(2, '0');
+                const em = String(total % 60).padStart(2, '0');
+                return `${eh}:${em}`;
+            }
+
+            function updateSummary() {
+                const petOpt = petSelect.options[petSelect.selectedIndex];
+                const srvOpt = serviceSelect.options[serviceSelect.selectedIndex];
+                const vetOpt = vetSelect.options[vetSelect.selectedIndex];
+
+                document.getElementById('sumPet').textContent = petSelect.value ? petOpt.text : '-';
+
+                if (serviceSelect.value && srvOpt) {
+                    const dur = Number(srvOpt.getAttribute('data-duration') || 0);
+                    const price = Number(srvOpt.getAttribute('data-price') || 0);
+                    document.getElementById('sumClinic').textContent = srvOpt.getAttribute('data-clinic') || '-';
+                    document.getElementById('sumService').textContent = srvOpt.getAttribute('data-name') || srvOpt.text;
+                    document.getElementById('sumDuration').textContent = dur ? `${dur} dk` : '-';
+                    document.getElementById('sumPrice').textContent = `${price.toLocaleString('tr-TR', { minimumFractionDigits: 2 })} ₺`;
+                    const endT = addMinutesToTime(timeInput.value, dur);
+                    document.getElementById('sumTime').textContent = timeInput.value ? (endT ? `${timeInput.value} - ${endT}` : timeInput.value) : '-';
+                } else {
+                    document.getElementById('sumClinic').textContent = '-';
+                    document.getElementById('sumService').textContent = '-';
+                    document.getElementById('sumDuration').textContent = '-';
+                    document.getElementById('sumPrice').textContent = '-';
+                    document.getElementById('sumTime').textContent = timeInput.value || '-';
+                }
+
+                document.getElementById('sumDate').textContent = dateInput.value || '-';
+                document.getElementById('sumVet').textContent = vetSelect.value ? vetOpt.text : '-';
+            }
+
+            function createSlotGroup(label, slots, vetId) {
+                if (slots.length === 0) return null;
+                const wrap = document.createElement('div');
+                wrap.className = 'mb-2';
+
+                const heading = document.createElement('div');
+                heading.className = 'text-muted fw-semibold mb-1';
+                heading.style.fontSize = '0.75rem';
+                heading.textContent = label;
+                wrap.appendChild(heading);
+
+                const row = document.createElement('div');
+                row.className = 'd-flex flex-wrap gap-2';
+                slots.forEach(slot => {
+                    const btn = document.createElement('button');
+                    btn.type = 'button';
+                    btn.className = 'btn btn-sm slot-btn';
+                    btn.textContent = `${slot.startTime} - ${slot.endTime}`;
+                    if (String(vetSelect.value) === String(vetId) && timeInput.value === slot.startTime) {
+                        btn.classList.add('active');
+                    }
+                    btn.addEventListener('click', () => {
+                        document.querySelectorAll('.slot-btn').forEach(b => b.classList.remove('active'));
+                        btn.classList.add('active');
+                        vetSelect.value = vetId;
+                        timeInput.value = slot.startTime;
+                        updateSummary();
+                    });
+                    row.appendChild(btn);
+                });
+                wrap.appendChild(row);
+                return wrap;
+            }
 
             async function loadAvailableSlots() {
                 const serviceId = serviceSelect.value;
@@ -120,38 +285,28 @@
                     }
 
                     if (!Array.isArray(data) || data.length === 0) {
-                        slotsContainer.innerHTML = '<span class="text-warning-emphasis">Seçilen tarihte bu hizmet için boş randevu saati bulunamadı.</span>';
+                        slotsContainer.innerHTML = '<span class="text-dark">Seçilen tarihte bu hizmet için boş randevu saati bulunamadı. Farklı bir gün deneyebilirsiniz.</span>';
                         return;
                     }
 
                     slotsContainer.innerHTML = '';
                     data.forEach(vet => {
                         const card = document.createElement('div');
-                        card.className = 'mb-3 pb-2 border-bottom';
+                        card.className = 'bg-white border rounded-3 p-3 mb-2';
 
                         const title = document.createElement('div');
-                        title.className = 'fw-bold text-dark mb-2';
+                        title.className = 'fw-bold text-vet mb-2';
                         title.textContent = `${vet.veterinarianName} — ${vet.clinicName} (${vet.durationMinutes} dk)`;
                         card.appendChild(title);
 
-                        const btnGroup = document.createElement('div');
-                        btnGroup.className = 'd-flex flex-wrap gap-2';
+                        const morning = vet.availableSlots.filter(s => Number(s.startTime.slice(0, 2)) < 12);
+                        const afternoon = vet.availableSlots.filter(s => Number(s.startTime.slice(0, 2)) >= 12);
 
-                        vet.availableSlots.forEach(slot => {
-                            const btn = document.createElement('button');
-                            btn.type = 'button';
-                            btn.className = 'btn btn-sm btn-outline-success slot-btn';
-                            btn.textContent = `${slot.startTime} - ${slot.endTime}`;
-                            btn.addEventListener('click', () => {
-                                document.querySelectorAll('.slot-btn').forEach(b => b.classList.remove('active'));
-                                btn.classList.add('active');
-                                vetSelect.value = vet.veterinarianId;
-                                timeInput.value = slot.startTime;
-                            });
-                            btnGroup.appendChild(btn);
-                        });
+                        const mGroup = createSlotGroup('Sabah Saatleri', morning, vet.veterinarianId);
+                        const aGroup = createSlotGroup('Öğleden Sonra', afternoon, vet.veterinarianId);
+                        if (mGroup) card.appendChild(mGroup);
+                        if (aGroup) card.appendChild(aGroup);
 
-                        card.appendChild(btnGroup);
                         slotsContainer.appendChild(card);
                     });
                 } catch {
@@ -159,8 +314,23 @@
                 }
             }
 
-            serviceSelect.addEventListener('change', loadAvailableSlots);
-            dateInput.addEventListener('change', loadAvailableSlots);
+            // Eğer başlangıçta seçili tarih Pazar ise Pazartesi'ye kaydır
+            if (dateInput.value) {
+                const initDate = new Date(dateInput.value + 'T00:00:00');
+                if (initDate.getDay() === 0) {
+                    initDate.setDate(initDate.getDate() + 1);
+                    dateInput.value = formatLocalIso(initDate);
+                }
+            }
+
+            renderDateStrip();
+            updateSummary();
+
+            petSelect.addEventListener('change', updateSummary);
+            vetSelect.addEventListener('change', updateSummary);
+            timeInput.addEventListener('change', updateSummary);
+            serviceSelect.addEventListener('change', () => { updateSummary(); loadAvailableSlots(); });
+            dateInput.addEventListener('change', () => { renderDateStrip(); updateSummary(); loadAvailableSlots(); });
             refreshBtn.addEventListener('click', loadAvailableSlots);
 
             if (serviceSelect.value && dateInput.value) {
