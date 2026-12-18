@@ -11,12 +11,20 @@
         });
 }
 
-<div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center mb-4 gap-2">
+<div class="pk-page-header">
     <div>
         <h1 class="h2 fw-bold mb-1">Hizmet Türüne Göre Randevu ve Ciro Raporu</h1>
         <p class="text-muted mb-0">Tarih aralığı ve kliniğe göre hizmet bazlı randevu yoğunluğu ve gelir dağılımı.</p>
     </div>
-    <a asp-action="Index" class="btn btn-outline-pine">Yönetim Özetine Dön</a>
+    <div class="d-flex flex-wrap gap-2">
+        <a id="exportRevenueExcel" asp-controller="ReportsExport" asp-action="RevenueExcel" class="btn btn-sm btn-export-excel d-inline-flex align-items-center">
+            <i class="bi bi-file-earmark-excel me-1"></i>Excel
+        </a>
+        <a id="exportRevenuePdf" asp-controller="ReportsExport" asp-action="RevenuePdf" class="btn btn-sm btn-export-pdf d-inline-flex align-items-center">
+            <i class="bi bi-file-earmark-pdf me-1"></i>PDF
+        </a>
+        <a asp-action="Index" class="btn btn-sm btn-outline-pine">Yönetim Özetine Dön</a>
+    </div>
 </div>
 
 <div class="card mb-4">
@@ -113,6 +121,18 @@
             const grandApps = document.getElementById('grandAppointments');
             const grandRev = document.getElementById('grandRevenue');
             const avgTicket = document.getElementById('avgTicket');
+            const exportExcelLink = document.getElementById('exportRevenueExcel');
+            const exportPdfLink = document.getElementById('exportRevenuePdf');
+
+            function updateExportLinks() {
+                const params = new URLSearchParams();
+                if (startInput.value) params.append('startDate', startInput.value);
+                if (endInput.value) params.append('endDate', endInput.value);
+                if (clinicSelect.value) params.append('clinicId', clinicSelect.value);
+                const qs = params.toString();
+                exportExcelLink.href = `/ReportsExport/RevenueExcel${qs ? '?' + qs : ''}`;
+                exportPdfLink.href = `/ReportsExport/RevenuePdf${qs ? '?' + qs : ''}`;
+            }
 
             let currentItems = [];
             let sortField = 'totalRevenue';
@@ -222,6 +242,7 @@
             }
 
             async function fetchReport() {
+                updateExportLinks();
                 const params = new URLSearchParams();
                 if (startInput.value) params.append('startDate', startInput.value);
                 if (endInput.value) params.append('endDate', endInput.value);
@@ -245,6 +266,10 @@
             }
 
             const initialReport = @Html.Raw(initialReportJson);
+            startInput.addEventListener('change', updateExportLinks);
+            endInput.addEventListener('change', updateExportLinks);
+            clinicSelect.addEventListener('change', updateExportLinks);
+            updateExportLinks();
             loadBtn.addEventListener('click', fetchReport);
             if (initialReport) {
                 applyReportData(initialReport);

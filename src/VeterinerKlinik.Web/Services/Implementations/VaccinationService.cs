@@ -56,9 +56,10 @@ public class VaccinationService : IVaccinationService
         int page = 1,
         int pageSize = 20,
         string? filter = null,
-        string? search = null)
+        string? search = null,
+        int maxPageSize = 100)
     {
-        var (normalizedPage, normalizedSize) = PagedResult<VaccinationDto>.NormalizePage(page, pageSize, defaultSize: 20);
+        var (normalizedPage, normalizedSize) = PagedResult<VaccinationDto>.NormalizePage(page, pageSize, defaultSize: 20, maxSize: maxPageSize);
         var today = DateOnly.FromDateTime(DateTime.Today);
 
         var query = _context.VaccinationRecords

@@ -6,7 +6,7 @@ namespace VeterinerKlinik.Web.Services.Interfaces;
 public interface IVaccinationService
 {
     Task<List<VaccinationDto>> GetVaccinationsForUserAsync(string currentUserId, bool isAdmin, bool isVet);
-    Task<PagedResult<VaccinationDto>> GetPagedVaccinationsAsync(string currentUserId, bool isAdmin, bool isVet, int page = 1, int pageSize = 20, string? filter = null, string? search = null);
+    Task<PagedResult<VaccinationDto>> GetPagedVaccinationsAsync(string currentUserId, bool isAdmin, bool isVet, int page = 1, int pageSize = 20, string? filter = null, string? search = null, int maxPageSize = 100);
     Task<ServiceResult<VaccinationDto>> GetVaccinationByIdAsync(int id, string currentUserId, bool isAdmin, bool isVet);
     Task<ServiceResult<PetVaccinationSummaryDto>> GetPetVaccinationSummaryAsync(int petId, string currentUserId, bool isAdmin, bool isVet);
     Task<ServiceResult<PetVaccinationSummaryDto>> GetPetVaccinationSummaryByNameAsync(string petName, string currentUserId);

@@ -15,7 +15,15 @@
         <h1 class="h2 fw-bold mb-1">Tüm Randevular</h1>
         <p class="text-muted mb-0">Bekleyen randevuları onaylayabilir, reddedebilir, düzenleyebilir veya muayene notu girebilirsiniz.</p>
     </div>
-    <a asp-controller="Appointments" asp-action="Create" class="btn btn-accent text-nowrap">Yeni Randevu</a>
+    <div class="d-flex flex-wrap gap-2">
+        <a asp-controller="ReportsExport" asp-action="AppointmentsExcel" asp-route-scope="admin" asp-route-status="@statusFilter" asp-route-search="@searchTerm" class="btn btn-sm btn-export-excel d-inline-flex align-items-center">
+            <i class="bi bi-file-earmark-excel me-1"></i>Excel
+        </a>
+        <a asp-controller="ReportsExport" asp-action="AppointmentsPdf" asp-route-scope="admin" asp-route-status="@statusFilter" asp-route-search="@searchTerm" class="btn btn-sm btn-export-pdf d-inline-flex align-items-center">
+            <i class="bi bi-file-earmark-pdf me-1"></i>PDF
+        </a>
+        <a asp-controller="Appointments" asp-action="Create" class="btn btn-sm btn-accent text-nowrap">Yeni Randevu</a>
+    </div>
 </div>
 
 <form method="get" class="card border-0 shadow-sm mb-3">

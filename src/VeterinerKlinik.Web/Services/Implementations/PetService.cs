@@ -57,9 +57,9 @@ public class PetService : IPetService
             .ToListAsync();
     }
 
-    public async Task<PagedResult<PetDto>> GetPagedPetsAsync(int page = 1, int pageSize = 12, string? ownerId = null, string? search = null)
+    public async Task<PagedResult<PetDto>> GetPagedPetsAsync(int page = 1, int pageSize = 12, string? ownerId = null, string? search = null, int maxPageSize = 100)
     {
-        var (normalizedPage, normalizedSize) = PagedResult<PetDto>.NormalizePage(page, pageSize, defaultSize: 12);
+        var (normalizedPage, normalizedSize) = PagedResult<PetDto>.NormalizePage(page, pageSize, defaultSize: 12, maxSize: maxPageSize);
 
         var query = _context.Pets.AsNoTracking().AsQueryable();
 

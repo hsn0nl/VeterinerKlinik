@@ -234,9 +234,10 @@ public class AppointmentService : IAppointmentService
         string? ownerId = null,
         string? vetUserId = null,
         AppointmentStatus? status = null,
-        string? search = null)
+        string? search = null,
+        int maxPageSize = 100)
     {
-        var (normalizedPage, normalizedSize) = PagedResult<AppointmentDto>.NormalizePage(page, pageSize, defaultSize: 20);
+        var (normalizedPage, normalizedSize) = PagedResult<AppointmentDto>.NormalizePage(page, pageSize, defaultSize: 20, maxSize: maxPageSize);
 
         var query = _context.Appointments.AsNoTracking().AsQueryable();
 

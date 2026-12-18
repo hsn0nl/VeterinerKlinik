@@ -3,11 +3,14 @@ using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.ResponseCompression;
 using Microsoft.EntityFrameworkCore;
+using QuestPDF.Infrastructure;
 using VeterinerKlinik.Web.Data;
 using VeterinerKlinik.Web.Models.Entities;
 using VeterinerKlinik.Web.Security;
 using VeterinerKlinik.Web.Services.Implementations;
 using VeterinerKlinik.Web.Services.Interfaces;
+
+QuestPDF.Settings.License = LicenseType.Community;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -98,6 +101,7 @@ builder.Services.AddScoped<IVaccinationService, VaccinationService>();
 builder.Services.AddScoped<IAppointmentService, AppointmentService>();
 builder.Services.AddScoped<IReportService, ReportService>();
 builder.Services.AddScoped<IMcpTokenService, McpTokenService>();
+builder.Services.AddScoped<IDocumentExportService, DocumentExportService>();
 
 builder.Services.AddControllersWithViews();
 

@@ -626,3 +626,32 @@ code {
   color: #9A988F;
   background-color: var(--pk-surface-soft);
 }
+
+/* PatiKlinik Excel & PDF Dışa Aktarma Butonları */
+.btn-export-excel {
+  color: #1F5D3A;
+  background-color: #EEF6F1;
+  border: 1px solid #B7D4C3;
+  font-weight: 500;
+}
+
+.btn-export-excel:hover,
+.btn-export-excel:focus {
+  background-color: #1F5D3A;
+  border-color: #1F5D3A;
+  color: #FFFFFF;
+}
+
+.btn-export-pdf {
+  color: #9B4327;
+  background-color: #FDF2EE;
+  border: 1px solid #E8C0B2;
+  font-weight: 500;
+}
+
+.btn-export-pdf:hover,
+.btn-export-pdf:focus {
+  background-color: var(--pk-terracotta);
+  border-color: var(--pk-terracotta);
+  color: #FFFFFF;
+}

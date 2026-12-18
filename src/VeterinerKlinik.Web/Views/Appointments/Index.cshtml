@@ -3,6 +3,7 @@
     ViewData["Title"] = "Randevularım";
     var statusFilter = ViewBag.StatusFilter as AppointmentStatus?;
     var searchTerm = ViewBag.SearchTerm as string;
+    var exportScope = User.IsAdmin() ? "admin" : (User.IsVeteriner() ? "vet" : "member");
     var routeValues = new Dictionary<string, string?>
     {
         ["status"] = statusFilter?.ToString(),
@@ -15,7 +16,15 @@
         <h1 class="h3 fw-bold mb-1">Randevularım</h1>
         <p class="text-muted mb-0">Aldığınız randevuları, onay durumlarını ve hekim muayene notlarını takip edin.</p>
     </div>
-    <a asp-action="Create" class="btn btn-vet"><i class="bi bi-calendar-plus me-1"></i>Yeni Randevu Al</a>
+    <div class="d-flex flex-wrap gap-2">
+        <a asp-controller="ReportsExport" asp-action="AppointmentsExcel" asp-route-scope="@exportScope" asp-route-status="@statusFilter" asp-route-search="@searchTerm" class="btn btn-sm btn-export-excel d-inline-flex align-items-center">
+            <i class="bi bi-file-earmark-excel me-1"></i>Excel
+        </a>
+        <a asp-controller="ReportsExport" asp-action="AppointmentsPdf" asp-route-scope="@exportScope" asp-route-status="@statusFilter" asp-route-search="@searchTerm" class="btn btn-sm btn-export-pdf d-inline-flex align-items-center">
+            <i class="bi bi-file-earmark-pdf me-1"></i>PDF
+        </a>
+        <a asp-action="Create" class="btn btn-sm btn-vet"><i class="bi bi-calendar-plus me-1"></i>Yeni Randevu Al</a>
+    </div>
 </div>
 
 <form method="get" class="card border-0 shadow-sm mb-3">
