@@ -84,8 +84,16 @@ public class AccountController : MvcControllerBase
             return View(model);
         }
 
+        var email = model.Email.Trim();
+        var user = await _userManager.FindByEmailAsync(email);
+        if (user is null)
+        {
+            ModelState.AddModelError(string.Empty, "E-posta veya şifre hatalı.");
+            return View(model);
+        }
+
         var result = await _signInManager.PasswordSignInAsync(
-            model.Email.Trim(),
+            user,
             model.Password,
             model.RememberMe,
             lockoutOnFailure: false);
@@ -101,17 +109,14 @@ public class AccountController : MvcControllerBase
             return Redirect(model.ReturnUrl);
         }
 
-        var user = await _userManager.FindByEmailAsync(model.Email.Trim());
-        if (user is not null)
+        var roles = await _userManager.GetRolesAsync(user);
+        if (roles.Contains(SeedData.RoleAdmin))
         {
-            if (await _userManager.IsInRoleAsync(user, SeedData.RoleAdmin))
-            {
-                return RedirectToAction("Index", "Admin");
-            }
-            if (await _userManager.IsInRoleAsync(user, SeedData.RoleVeteriner))
-            {
-                return RedirectToAction("Index", "VetPanel");
-            }
+            return RedirectToAction("Index", "Admin");
+        }
+        if (roles.Contains(SeedData.RoleVeteriner))
+        {
+            return RedirectToAction("Index", "VetPanel");
         }
 
         return RedirectToAction("Index", "Pets");

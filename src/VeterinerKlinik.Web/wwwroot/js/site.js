@@ -1,6 +1,9 @@
 // İstemci tarafı fotoğraf önizleme, canlı tablo filtreleme, ortak aksiyon/modal yöneticisi ve mobil kart-tablo dönüştürücüsü
 
-window.applyMobileTableLabels = function (root) {
+window.applyMobileTableLabels = function (root, force) {
+    if (!force && !window.matchMedia('(max-width: 767.98px)').matches) {
+        return;
+    }
     const scope = root || document;
     scope.querySelectorAll('table.table').forEach((table) => {
         const headers = Array.from(table.querySelectorAll('thead th')).map((th) => {
@@ -44,7 +47,15 @@ window.applyMobileTableLabels = function (root) {
 };
 
 document.addEventListener('DOMContentLoaded', () => {
-    window.applyMobileTableLabels(document);
+    const mobileMq = window.matchMedia('(max-width: 767.98px)');
+    if (mobileMq.matches) {
+        window.applyMobileTableLabels(document, true);
+    }
+    mobileMq.addEventListener('change', (e) => {
+        if (e.matches) {
+            window.applyMobileTableLabels(document, true);
+        }
+    });
 
     // Tek ortak gizli <form method="post"> üzerinden satır aksiyonlarını (Onayla / Sil) güvenli şekilde gönder
     document.addEventListener('click', (event) => {

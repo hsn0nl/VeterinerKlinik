@@ -126,7 +126,9 @@ app.UseStaticFiles(new StaticFileOptions
     {
         var path = ctx.Context.Request.Path.Value ?? string.Empty;
         if (path.StartsWith("/images/", StringComparison.OrdinalIgnoreCase)
-            || path.StartsWith("/lib/", StringComparison.OrdinalIgnoreCase))
+            || path.StartsWith("/lib/", StringComparison.OrdinalIgnoreCase)
+            || path.StartsWith("/css/", StringComparison.OrdinalIgnoreCase)
+            || path.StartsWith("/js/", StringComparison.OrdinalIgnoreCase))
         {
             ctx.Context.Response.Headers.CacheControl = "public,max-age=604800";
         }

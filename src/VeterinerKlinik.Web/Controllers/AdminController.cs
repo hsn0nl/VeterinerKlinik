@@ -41,6 +41,8 @@ public class AdminController : Controller
     public async Task<IActionResult> Reports()
     {
         ViewBag.Clinics = await _clinicService.GetAllClinicsAsync();
+        var initialReport = await _reportService.GetServiceRevenueReportAsync(null, null, null);
+        ViewBag.InitialReport = initialReport.Success ? initialReport.Data : null;
         return View();
     }
 }

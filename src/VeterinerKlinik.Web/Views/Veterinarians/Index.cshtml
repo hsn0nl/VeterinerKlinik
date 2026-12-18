@@ -1,3 +1,4 @@
+@using System.Text.Json
 @model List<VeterinarianDto>
 @{
     ViewData["Title"] = "Veteriner Hekimlerimiz";
@@ -5,6 +6,10 @@
     var specs = ViewBag.Specializations as List<Specialization> ?? [];
     int? selectedClinic = ViewBag.SelectedClinicId;
     int? selectedSpec = ViewBag.SelectedSpecializationId;
+    var initialVetsJson = JsonSerializer.Serialize(Model, new JsonSerializerOptions
+    {
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase
+    });
 }
 
 <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-end mb-4 gap-2">
@@ -89,7 +94,7 @@
             const vetGrid = document.getElementById('vetGrid');
             const countBadge = document.getElementById('vetCountBadge');
 
-            let cachedVets = [];
+            let cachedVets = @Html.Raw(initialVetsJson);
 
             async function fetchVets() {
                 const params = new URLSearchParams();
@@ -171,8 +176,6 @@
                 specFilter.value = '';
                 fetchVets();
             });
-
-            fetchVets();
         })();
     </script>
 }

@@ -1,6 +1,14 @@
+@using System.Text.Json
 @{
     ViewData["Title"] = "Hizmet Türüne Göre Randevu ve Ciro Raporu";
     var clinics = ViewBag.Clinics as List<ClinicDto> ?? [];
+    var initialReport = ViewBag.InitialReport as ServiceReportResponseDto;
+    var initialReportJson = initialReport is null
+        ? "null"
+        : JsonSerializer.Serialize(initialReport, new JsonSerializerOptions
+        {
+            PropertyNamingPolicy = JsonNamingPolicy.CamelCase
+        });
 }
 
 <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center mb-4 gap-2">
@@ -201,6 +209,18 @@
                 }
             }
 
+            function applyReportData(data) {
+                currentItems = data.items || [];
+                const activeCount = currentItems.reduce((acc, x) => acc + x.activeOrCompletedAppointments, 0);
+                const avg = activeCount > 0 ? Number(data.grandTotalRevenue) / activeCount : 0;
+
+                grandApps.textContent = data.grandTotalAppointments;
+                grandRev.textContent = `${Number(data.grandTotalRevenue).toLocaleString('tr-TR', { minimumFractionDigits: 2 })} ₺`;
+                avgTicket.textContent = `${avg.toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ₺`;
+
+                renderItems();
+            }
+
             async function fetchReport() {
                 const params = new URLSearchParams();
                 if (startInput.value) params.append('startDate', startInput.value);
@@ -218,22 +238,19 @@
                         return;
                     }
 
-                    currentItems = data.items || [];
-                    const activeCount = currentItems.reduce((acc, x) => acc + x.activeOrCompletedAppointments, 0);
-                    const avg = activeCount > 0 ? Number(data.grandTotalRevenue) / activeCount : 0;
-
-                    grandApps.textContent = data.grandTotalAppointments;
-                    grandRev.textContent = `${Number(data.grandTotalRevenue).toLocaleString('tr-TR', { minimumFractionDigits: 2 })} ₺`;
-                    avgTicket.textContent = `${avg.toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ₺`;
-
-                    renderItems();
+                    applyReportData(data);
                 } catch {
                     tbody.innerHTML = '<tr><td colspan="6" class="text-center text-danger py-4">API bağlantı hatası.</td></tr>';
                 }
             }
 
+            const initialReport = @Html.Raw(initialReportJson);
             loadBtn.addEventListener('click', fetchReport);
-            fetchReport();
+            if (initialReport) {
+                applyReportData(initialReport);
+            } else {
+                fetchReport();
+            }
         })();
     </script>
 }

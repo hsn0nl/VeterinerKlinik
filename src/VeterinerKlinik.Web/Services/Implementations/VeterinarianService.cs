@@ -29,6 +29,31 @@ public class VeterinarianService : IVeterinarianService
         bool onlyActive = true,
         int? take = null)
     {
+        if (!clinicId.HasValue && !specializationId.HasValue && !serviceId.HasValue)
+        {
+            var cacheKey = onlyActive ? CacheKeys.ActiveVeterinarians : CacheKeys.AllVeterinarians;
+            if (!_cache.TryGetValue(cacheKey, out List<VeterinarianDto>? cached) || cached is null)
+            {
+                cached = await QueryVeterinariansAsync(null, null, null, onlyActive, null);
+                _cache.Set(cacheKey, cached, new MemoryCacheEntryOptions
+                {
+                    SlidingExpiration = TimeSpan.FromMinutes(5)
+                });
+            }
+
+            return take.HasValue && take.Value > 0 ? cached.Take(take.Value).ToList() : cached;
+        }
+
+        return await QueryVeterinariansAsync(clinicId, specializationId, serviceId, onlyActive, take);
+    }
+
+    private async Task<List<VeterinarianDto>> QueryVeterinariansAsync(
+        int? clinicId,
+        int? specializationId,
+        int? serviceId,
+        bool onlyActive,
+        int? take)
+    {
         var query = _context.Veterinarians
             .AsNoTracking()
             .AsSplitQuery()
@@ -177,6 +202,7 @@ public class VeterinarianService : IVeterinarianService
 
         _context.Veterinarians.Add(vet);
         await _context.SaveChangesAsync();
+        CacheKeys.InvalidateVeterinarians(_cache);
 
         return ServiceResult<int>.Ok(vet.Id);
     }
@@ -238,6 +264,7 @@ public class VeterinarianService : IVeterinarianService
         }
 
         await _context.SaveChangesAsync();
+        CacheKeys.InvalidateVeterinarians(_cache);
         return ServiceResult.Ok();
     }
 
@@ -267,6 +294,7 @@ public class VeterinarianService : IVeterinarianService
             await _userManager.DeleteAsync(user);
         }
 
+        CacheKeys.InvalidateVeterinarians(_cache);
         return ServiceResult.Ok();
     }
 
@@ -339,6 +367,7 @@ public class VeterinarianService : IVeterinarianService
         });
 
         await _context.SaveChangesAsync();
+        CacheKeys.InvalidateVeterinarians(_cache);
         return ServiceResult.Ok();
     }
 
@@ -376,6 +405,7 @@ public class VeterinarianService : IVeterinarianService
         availability.IsAvailable = isAvailable;
 
         await _context.SaveChangesAsync();
+        CacheKeys.InvalidateVeterinarians(_cache);
         return ServiceResult.Ok();
     }
 
@@ -397,6 +427,7 @@ public class VeterinarianService : IVeterinarianService
 
         _context.VeterinarianAvailabilities.Remove(availability);
         await _context.SaveChangesAsync();
+        CacheKeys.InvalidateVeterinarians(_cache);
         return ServiceResult.Ok();
     }
 
