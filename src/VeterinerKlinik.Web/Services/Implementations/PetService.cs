@@ -216,7 +216,7 @@ public class PetService : IPetService
 
     private void DeletePhysicalPhoto(string? photoPath)
     {
-        if (string.IsNullOrWhiteSpace(photoPath))
+        if (string.IsNullOrWhiteSpace(photoPath) || !photoPath.StartsWith("/uploads/pets/", StringComparison.OrdinalIgnoreCase))
         {
             return;
         }

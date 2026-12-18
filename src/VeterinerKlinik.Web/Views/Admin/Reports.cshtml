@@ -224,7 +224,7 @@
 
                     grandApps.textContent = data.grandTotalAppointments;
                     grandRev.textContent = `${Number(data.grandTotalRevenue).toLocaleString('tr-TR', { minimumFractionDigits: 2 })} ₺`;
-                    avgTicket.textContent = `${avg.toLocaleString('tr-TR', { minimumFractionDigits: 2 })} ₺`;
+                    avgTicket.textContent = `${avg.toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ₺`;
 
                     renderItems();
                 } catch {
