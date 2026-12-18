@@ -31,30 +31,33 @@ Projede iş kurallarının tekrarını önlemek için tüm çekirdek doğrulamal
 - PostgreSQL 17 & Entity Framework Core 10 (`Npgsql.EntityFrameworkCore.PostgreSQL`, Code First, Migration, LINQ)
 - ASP.NET Core Identity
 - `ModelContextProtocol.AspNetCore` (MCP C# SDK)
-- Bootstrap 5, HTML5, CSS3, JavaScript, jQuery
+- `ClosedXML` (`.xlsx` raporlama) ve `QuestPDF` (`.pdf` raporlama)
+- Bootstrap 5, HTML5, CSS3, JavaScript (yerel font ve Bootstrap Icons varlıkları, Brotli/Gzip sıkıştırma)
 
 ### Yerel Kurulum
 `appsettings.json` dosyasında gerçek veritabanı parolası tutulmaz; bağlantı dizesi yerel `dotnet user-secrets` üzerinden okunur.
 
 ```bash
 # 1. PostgreSQL bağlantı dizesini yerel user-secrets deposuna ekleyin
-dotnet user-secrets set "ConnectionStrings:DefaultConnection" "Host=localhost;Port=5432;Database=veteriner_klinik;Username=postgres;Password=PAROLANIZ" --project src/VeterinerKlinik.Web
+dotnet user-secrets set "ConnectionStrings:DefaultConnection" "Host=127.0.0.1;Port=5432;Database=veteriner_klinik;Username=postgres;Password=PAROLANIZ;Maximum Pool Size=100;Keepalive=30" --project src/VeterinerKlinik.Web
 
-# 2. Veritabanı tablolarını oluşturun
+# 2. Veritabanı tablolarını ve performans indekslerini oluşturun
 dotnet tool restore
 dotnet tool run dotnet-ef database update --project src/VeterinerKlinik.Web
 
-# 3. Uygulamayı başlatın (SeedData başlangıçta rolleri, admini ve örnek kayıtları ekler)
+# 3. Uygulamayı başlatın (SeedData başlangıçta rolleri, admini ve 2 yıllık örnek veriyi ekler)
 dotnet run --project src/VeterinerKlinik.Web
 ```
+
+Uygulama ilk kez boş bir veritabanıyla açıldığında `SeedData.cs` deterministik 2 yıllık bir klinik simülasyonu oluşturur (**20** kullanıcı, **5** veteriner hekim, **22** portre fotoğraflı evcil hayvan, **57** aşı kaydı ve çakışmasız **115** randevu).
 
 ### Demo Hesapları
 | Rol | E-posta | Şifre |
 |---|---|---|
 | Admin | `b231210011@sakarya.edu.tr` | `sau` |
-| Veteriner | `vet.ayse@patidostu.local` | `Vet123!` |
-| Üye 1 (Pamuk, Karabaş) | `uye@patidostu.local` | `Uye123!` |
-| Üye 2 (Boncuk — IDOR testi) | `uye2@patidostu.local` | `Uye123!` |
+| Veteriner (`mehmet`, `zeynep`, `emre`, `selin` dahil) | `vet.ayse@patidostu.local` | `Vet123!` |
+| Üye 1 (Pamuk, Karabaş, Limon) | `uye@patidostu.local` | `Uye123!` |
+| Üye 2 (Boncuk, Badem — IDOR testi) | `uye2@patidostu.local` | `Uye123!` |
 
 ---
 
@@ -176,6 +179,8 @@ erDiagram
 
 **Veri Tipi Tercihleri:** Randevu başlangıç/bitiş saatleri saat dilimi kayması olmaması için PostgreSQL `timestamp without time zone`, doğum ve aşı tarihleri `date` (`DateOnly`), çalışma saatleri `time` (`TimeOnly`), ücretler ise `numeric(10,2)` olarak yapılandırılmıştır. Randevu tablosundaki `DurationMinutes` ve `Fee` alanları işlem anındaki değerleri saklar; böylece hizmet tarifesi sonradan değişse de geçmiş ciro raporları bozulmaz.
 
+**İndeksleme:** Yüksek kayıt hacimlerinde tam tablo taramasını önlemek amacıyla `AddPerformanceIndexes` migration'ı ile `Appointments`, `VaccinationRecords`, `Pets`, `VeterinarianAvailabilities`, `Services` ve `McpApiTokens` tabloları üzerine **13 kompozit/sıralı B-Tree indeks** eklenmiştir.
+
 ---
 
 ## 4. REST API Uçları ve Örnek İstek / Cevaplar
@@ -223,26 +228,35 @@ API denetleyicileri (`Controllers/Api/`) veritabanı varlıklarını doğrudan d
   "startDate": null,
   "endDate": null,
   "clinicId": null,
-  "grandTotalAppointments": 3,
-  "grandTotalRevenue": 1200.00,
+  "grandTotalAppointments": 115,
+  "grandTotalRevenue": 119950.00,
   "items": [
     {
-      "serviceId": 1,
-      "serviceName": "Genel Muayene",
+      "serviceId": 4,
+      "serviceName": "Kısırlaştırma",
       "clinicName": "Pati Dostu Veteriner Kliniği",
-      "totalAppointments": 2,
-      "activeOrCompletedAppointments": 2,
-      "completedAppointments": 1,
-      "totalRevenue": 1200.00
+      "totalAppointments": 13,
+      "activeOrCompletedAppointments": 10,
+      "completedAppointments": 10,
+      "totalRevenue": 45000.00
+    },
+    {
+      "serviceId": 7,
+      "serviceName": "Diş Temizliği",
+      "clinicName": "Sakarya Merkez Veteriner Kliniği",
+      "totalAppointments": 15,
+      "activeOrCompletedAppointments": 13,
+      "completedAppointments": 13,
+      "totalRevenue": 23400.00
     },
     {
       "serviceId": 2,
       "serviceName": "Karma Aşı",
       "clinicName": "Pati Dostu Veteriner Kliniği",
-      "totalAppointments": 1,
-      "activeOrCompletedAppointments": 0,
-      "completedAppointments": 0,
-      "totalRevenue": 0.0
+      "totalAppointments": 16,
+      "activeOrCompletedAppointments": 13,
+      "completedAppointments": 11,
+      "totalRevenue": 11050.00
     }
   ]
 }
@@ -319,7 +333,26 @@ Uygulama `ModelContextProtocol.AspNetCore` paketini kullanarak `/mcp` adresinde 
 
 ---
 
-## 6. Ekran Görüntüleri
+## 6. Excel & PDF Raporlama, Performans ve Mobil Uyumluluk
+
+### PatiKlinik Markalı Excel ve PDF Çıktıları (`ReportsExportController`)
+Tüm listeleme ve raporlama ekranlarında (`/Admin/Reports`, `/AdminAppointments`, `/VetPanel`, `/Appointments`, `/Pets`, `/Vaccinations`, `/AdminServices`, `/AdminVeterinarians`, `/AdminClinics`) aktif filtreleri koruyan Excel (`.xlsx`) ve PDF (`.pdf`) dışa aktarma butonları bulunur. Yetki ve IDOR kuralları dışa aktarma uçlarında da sunucu tarafında uygulanır (`5.000` kayıt üst sınırı ile).
+
+- **Excel (`ClosedXML`):** Çam yeşili/pişmiş toprak marka başlığı, filtre özeti, KPI özet kutuları, dondurulmuş başlık (`FreezeRows`), otomatik filtre (`AutoFilter`), gerçek sayı/para/tarih biçimleri, renk kodlu durum hücreleri, toplam satırı ve baskıya hazır sayfa düzeni.
+- **PDF (`QuestPDF`):** Gömülü `Lato` fontuyla eksiksiz Türkçe karakter ve `₺` desteği, her sayfada tekrarlayan `PK PatiKlinik` başlık/altbilgisi (`Sayfa X / Y`), KPI kartları, satır bölünme korumalı tablo ve toplam satırı.
+
+### Performans ve Ölçeklenebilirlik
+- `AddDbContextPool`, varsayılan `QuerySplittingBehavior.SplitQuery`, geçici hata tekrarı ve `CommandTimeout(30)` yapılandırması.
+- Okuma sorgularında tam `AspNetUsers` çekimini önleyen SQL DTO projeksiyonları, Admin özetinde SQL skaler `COUNT`/`SUM` sorguları, `EF.Functions.ILike` arama ve sunucu tarafı sayfalama (`PagedResult<T>`).
+- Liste ekranlarında satır başına modal/form yerine tek ortak gizli form ve modal yapısı; katalog verileri (klinik, hizmet, uzmanlık, hekim) için yazma anında temizlenen `IMemoryCache`.
+- Brotli/Gzip yanıt sıkıştırma, yerel barındırılan font ve Bootstrap Icons dosyaları, `Cache-Control` başlıkları ve optimize edilmiş `720×720` demo hayvan portreleri (`loading="lazy" decoding="async"`).
+
+### Mobil Uyumluluk
+Tüm sayfalar ve liste tabloları `390×844` mobil genişlikte yatay taşma olmadan çalışacak şekilde kart tabanlı görünüme otomatik dönüşecek biçimde düzenlenmiştir.
+
+---
+
+## 7. Ekran Görüntüleri
 
 ### Ana Sayfa ve Klinikler
 ![Ana Sayfa](docs/screenshots/01-anasayfa.png)
