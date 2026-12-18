@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Caching.Memory;
 using VeterinerKlinik.Web.Data;
 using VeterinerKlinik.Web.Models.Dtos;
 using VeterinerKlinik.Web.Models.Entities;
@@ -12,21 +13,25 @@ public class VeterinarianService : IVeterinarianService
 {
     private readonly ApplicationDbContext _context;
     private readonly UserManager<ApplicationUser> _userManager;
+    private readonly IMemoryCache _cache;
 
-    public VeterinarianService(ApplicationDbContext context, UserManager<ApplicationUser> userManager)
+    public VeterinarianService(ApplicationDbContext context, UserManager<ApplicationUser> userManager, IMemoryCache cache)
     {
         _context = context;
         _userManager = userManager;
+        _cache = cache;
     }
 
     public async Task<List<VeterinarianDto>> GetVeterinariansAsync(
         int? clinicId = null,
         int? specializationId = null,
         int? serviceId = null,
-        bool onlyActive = true)
+        bool onlyActive = true,
+        int? take = null)
     {
         var query = _context.Veterinarians
             .AsNoTracking()
+            .AsSplitQuery()
             .Include(v => v.User)
             .Include(v => v.Clinic)
             .Include(v => v.Specializations).ThenInclude(vs => vs.Specialization)
@@ -54,10 +59,16 @@ public class VeterinarianService : IVeterinarianService
             query = query.Where(v => v.Services.Any(s => s.ServiceId == serviceId.Value));
         }
 
-        var vets = await query
+        IQueryable<Veterinarian> ordered = query
             .OrderBy(v => v.Clinic!.Name)
-            .ThenBy(v => v.User!.FullName)
-            .ToListAsync();
+            .ThenBy(v => v.User!.FullName);
+
+        if (take.HasValue && take.Value > 0)
+        {
+            ordered = ordered.Take(take.Value);
+        }
+
+        var vets = await ordered.ToListAsync();
 
         return vets.Select(MapToDto).ToList();
     }
@@ -66,6 +77,7 @@ public class VeterinarianService : IVeterinarianService
     {
         var vet = await _context.Veterinarians
             .AsNoTracking()
+            .AsSplitQuery()
             .Include(v => v.User)
             .Include(v => v.Clinic)
             .Include(v => v.Specializations).ThenInclude(vs => vs.Specialization)
@@ -80,6 +92,7 @@ public class VeterinarianService : IVeterinarianService
     {
         var vet = await _context.Veterinarians
             .AsNoTracking()
+            .AsSplitQuery()
             .Include(v => v.User)
             .Include(v => v.Clinic)
             .Include(v => v.Specializations).ThenInclude(vs => vs.Specialization)
@@ -389,10 +402,22 @@ public class VeterinarianService : IVeterinarianService
 
     public async Task<List<Specialization>> GetSpecializationsAsync()
     {
-        return await _context.Specializations
+        if (_cache.TryGetValue(CacheKeys.Specializations, out List<Specialization>? cached) && cached is not null)
+        {
+            return cached;
+        }
+
+        var list = await _context.Specializations
             .AsNoTracking()
             .OrderBy(s => s.Name)
             .ToListAsync();
+
+        _cache.Set(CacheKeys.Specializations, list, new MemoryCacheEntryOptions
+        {
+            SlidingExpiration = TimeSpan.FromMinutes(5)
+        });
+
+        return list;
     }
 
     public async Task<Specialization?> GetSpecializationByIdAsync(int id)
@@ -412,6 +437,7 @@ public class VeterinarianService : IVeterinarianService
         specialization.Description = specialization.Description?.Trim();
         _context.Specializations.Add(specialization);
         await _context.SaveChangesAsync();
+        CacheKeys.InvalidateSpecializations(_cache);
         return ServiceResult<Specialization>.Ok(specialization);
     }
 
@@ -432,6 +458,7 @@ public class VeterinarianService : IVeterinarianService
         existing.Name = name;
         existing.Description = specialization.Description?.Trim();
         await _context.SaveChangesAsync();
+        CacheKeys.InvalidateSpecializations(_cache);
         return ServiceResult<Specialization>.Ok(existing);
     }
 
@@ -445,6 +472,7 @@ public class VeterinarianService : IVeterinarianService
 
         _context.Specializations.Remove(existing);
         await _context.SaveChangesAsync();
+        CacheKeys.InvalidateSpecializations(_cache);
         return ServiceResult.Ok();
     }
 

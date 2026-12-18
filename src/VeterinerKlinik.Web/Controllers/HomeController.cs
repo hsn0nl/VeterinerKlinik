@@ -27,8 +27,8 @@ public class HomeController : Controller
         var vm = new HomeViewModel
         {
             Clinics = await _clinicService.GetAllClinicsAsync(onlyActive: true),
-            FeaturedVeterinarians = (await _veterinarianService.GetVeterinariansAsync(onlyActive: true)).Take(6).ToList(),
-            Services = (await _serviceCatalogService.GetServicesAsync(onlyActive: true)).Take(8).ToList()
+            FeaturedVeterinarians = await _veterinarianService.GetVeterinariansAsync(onlyActive: true, take: 6),
+            Services = await _serviceCatalogService.GetServicesAsync(onlyActive: true, take: 8)
         };
         return View(vm);
     }

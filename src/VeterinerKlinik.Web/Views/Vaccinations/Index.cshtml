@@ -1,6 +1,13 @@
-@model List<VaccinationDto>
+@model VeterinerKlinik.Web.Services.Common.PagedResult<VaccinationDto>
 @{
     ViewData["Title"] = "Aşı Kayıtları";
+    var filter = ViewBag.Filter as string;
+    var searchTerm = ViewBag.SearchTerm as string;
+    var routeValues = new Dictionary<string, string?>
+    {
+        ["filter"] = filter,
+        ["search"] = searchTerm
+    };
 }
 
 <div class="pk-page-header">
@@ -10,6 +17,31 @@
     </div>
     <a asp-action="Create" class="btn btn-vet"><i class="bi bi-plus-lg me-1"></i>Yeni Aşı Kaydı</a>
 </div>
+
+<form method="get" class="card border-0 shadow-sm mb-3">
+    <div class="card-body py-2 px-3">
+        <div class="row g-2 align-items-center">
+            <div class="col-md-5">
+                <input type="text" name="search" value="@searchTerm" class="form-control form-control-sm" placeholder="Evcil hayvan, aşı adı, hekim veya not ara..." />
+            </div>
+            <div class="col-md-3">
+                <select name="filter" class="form-select form-select-sm">
+                    <option value="">Tüm Kayıtlar</option>
+                    <option value="upcoming" selected="@(filter == "upcoming" ? "selected" : null)">Planlı (Yaklaşan)</option>
+                    <option value="overdue" selected="@(filter == "overdue" ? "selected" : null)">Gecikmiş</option>
+                    <option value="single" selected="@(filter == "single" ? "selected" : null)">Tek Doz</option>
+                </select>
+            </div>
+            <div class="col-md-4 d-flex gap-2">
+                <button type="submit" class="btn btn-sm btn-vet"><i class="bi bi-search me-1"></i>Filtrele</button>
+                @if (!string.IsNullOrWhiteSpace(searchTerm) || !string.IsNullOrWhiteSpace(filter))
+                {
+                    <a asp-action="Index" class="btn btn-sm btn-outline-secondary">Temizle</a>
+                }
+            </div>
+        </div>
+    </div>
+</form>
 
 <div class="card border-0 shadow-sm">
     <div class="table-responsive">
@@ -26,11 +58,11 @@
                 </tr>
             </thead>
             <tbody>
-                @if (Model.Count == 0)
+                @if (Model.Items.Count == 0)
                 {
                     <tr><td colspan="7" class="text-center text-muted py-4">Henüz aşı kaydı bulunmuyor.</td></tr>
                 }
-                @foreach (var item in Model)
+                @foreach (var item in Model.Items)
                 {
                     <tr>
                         <td class="fw-semibold">
@@ -54,15 +86,24 @@
                             }
                         </td>
                         <td class="small text-muted">@(item.VeterinarianName ?? "-")</td>
-                        <td class="text-end">
+                        <td class="text-end text-nowrap">
                             <a asp-action="Edit" asp-route-id="@item.Id" class="btn btn-sm btn-outline-secondary"><i class="bi bi-pencil"></i></a>
-                            <form asp-action="Delete" asp-route-id="@item.Id" method="post" class="d-inline" onsubmit="return confirm('Bu aşı kaydını silmek istediğinize emin misiniz?');">
-                                <button type="submit" class="btn btn-sm btn-outline-danger"><i class="bi bi-trash"></i></button>
-                            </form>
+                            <button type="button"
+                                    class="btn btn-sm btn-outline-danger"
+                                    data-post-form="#vaccinationDeleteForm"
+                                    data-post-url="@Url.Action("Delete", new { id = item.Id })"
+                                    data-confirm="Bu aşı kaydını silmek istediğinize emin misiniz?">
+                                <i class="bi bi-trash"></i>
+                            </button>
                         </td>
                     </tr>
                 }
             </tbody>
         </table>
     </div>
+    <partial name="_Pagination" model="PaginationViewModel.From(Model, routeValues)" />
 </div>
+
+<form id="vaccinationDeleteForm" method="post" class="d-none">
+    @Html.AntiForgeryToken()
+</form>

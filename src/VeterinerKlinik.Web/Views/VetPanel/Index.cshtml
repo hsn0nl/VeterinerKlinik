@@ -1,6 +1,11 @@
 @model VetPanelDashboardViewModel
 @{
     ViewData["Title"] = "Veteriner Hekim Paneli";
+    var routeValues = new Dictionary<string, string?>
+    {
+        ["status"] = Model.StatusFilter?.ToString(),
+        ["search"] = Model.SearchTerm
+    };
 }
 
 <div class="pk-page-header">
@@ -12,6 +17,32 @@
         <i class="bi bi-clock me-1"></i>Müsaitlik Saatlerim
     </a>
 </div>
+
+<form method="get" class="card border-0 shadow-sm mb-3">
+    <div class="card-body py-2 px-3">
+        <div class="row g-2 align-items-center">
+            <div class="col-md-5">
+                <input type="text" name="search" value="@Model.SearchTerm" class="form-control form-control-sm" placeholder="Evcil hayvan, sahip veya hizmet ara..." />
+            </div>
+            <div class="col-md-3">
+                <select name="status" class="form-select form-select-sm">
+                    <option value="">Tüm Durumlar</option>
+                    @foreach (AppointmentStatus st in Enum.GetValues<AppointmentStatus>())
+                    {
+                        <option value="@st" selected="@(Model.StatusFilter == st ? "selected" : null)">@TurkishDisplayHelper.GetStatusText(st)</option>
+                    }
+                </select>
+            </div>
+            <div class="col-md-4 d-flex gap-2">
+                <button type="submit" class="btn btn-sm btn-vet"><i class="bi bi-search me-1"></i>Filtrele</button>
+                @if (!string.IsNullOrWhiteSpace(Model.SearchTerm) || Model.StatusFilter.HasValue)
+                {
+                    <a asp-action="Index" class="btn btn-sm btn-outline-secondary">Temizle</a>
+                }
+            </div>
+        </div>
+    </div>
+</form>
 
 <div class="card border-0 shadow-sm">
     <div class="card-header bg-white fw-bold">
@@ -30,11 +61,11 @@
                 </tr>
             </thead>
             <tbody>
-                @if (Model.Appointments.Count == 0)
+                @if (Model.Appointments.Items.Count == 0)
                 {
                     <tr><td colspan="6" class="text-center text-muted py-4">Henüz randevunuz bulunmuyor.</td></tr>
                 }
-                @foreach (var app in Model.Appointments)
+                @foreach (var app in Model.Appointments.Items)
                 {
                     <tr>
                         <td>
@@ -52,62 +83,85 @@
                             <span class="badge @TurkishDisplayHelper.GetStatusBadgeClass(app.Status)">@app.StatusText</span>
                         </td>
                         <td class="small text-muted">@(string.IsNullOrWhiteSpace(app.ExaminationNote) ? "-" : app.ExaminationNote)</td>
-                        <td class="text-end">
+                        <td class="text-end text-nowrap">
                             @if (app.Status == AppointmentStatus.Pending)
                             {
-                                <form asp-action="Approve" asp-route-id="@app.Id" method="post" class="d-inline">
-                                    <button type="submit" class="btn btn-sm btn-success">Onayla</button>
-                                </form>
-                                <button type="button" class="btn btn-sm btn-outline-danger" data-bs-toggle="modal" data-bs-target="#rejectModal-@app.Id">
+                                <button type="button"
+                                        class="btn btn-sm btn-success"
+                                        data-post-form="#vetApproveForm"
+                                        data-post-url="@Url.Action("Approve", new { id = app.Id })">
+                                    Onayla
+                                </button>
+                                <button type="button"
+                                        class="btn btn-sm btn-outline-danger"
+                                        data-modal-target="#vetRejectModal"
+                                        data-form-action="@Url.Action("Reject", new { id = app.Id })"
+                                        data-modal-title="Randevuyu Reddet (#@app.Id)"
+                                        data-modal-field="rejectionReason"
+                                        data-modal-value="">
                                     Reddet
                                 </button>
                             }
                             @if (app.Status is AppointmentStatus.Approved or AppointmentStatus.Completed)
                             {
-                                <button type="button" class="btn btn-sm btn-vet" data-bs-toggle="modal" data-bs-target="#noteModal-@app.Id">
+                                <button type="button"
+                                        class="btn btn-sm btn-vet"
+                                        data-modal-target="#vetNoteModal"
+                                        data-form-action="@Url.Action("Complete", new { id = app.Id })"
+                                        data-modal-title="Muayene Notu — @app.PetName"
+                                        data-modal-field="examinationNote"
+                                        data-modal-value="@(app.ExaminationNote ?? string.Empty)">
                                     Muayene Notu
                                 </button>
                             }
-
-                            <div class="modal fade text-start" id="rejectModal-@app.Id" tabindex="-1">
-                                <div class="modal-dialog">
-                                    <form asp-action="Reject" asp-route-id="@app.Id" method="post" class="modal-content">
-                                        <div class="modal-header">
-                                            <h5 class="modal-title">Randevuyu Reddet (#@app.Id)</h5>
-                                            <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-                                        </div>
-                                        <div class="modal-body">
-                                            <label class="form-label">Ret Nedeni</label>
-                                            <textarea name="rejectionReason" class="form-control" rows="3" placeholder="Opsiyonel açıklama..."></textarea>
-                                        </div>
-                                        <div class="modal-footer">
-                                            <button type="submit" class="btn btn-danger">Reddet</button>
-                                        </div>
-                                    </form>
-                                </div>
-                            </div>
-
-                            <div class="modal fade text-start" id="noteModal-@app.Id" tabindex="-1">
-                                <div class="modal-dialog">
-                                    <form asp-action="Complete" asp-route-id="@app.Id" method="post" class="modal-content">
-                                        <div class="modal-header">
-                                            <h5 class="modal-title">Muayene Notu — @app.PetName</h5>
-                                            <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-                                        </div>
-                                        <div class="modal-body">
-                                            <label class="form-label">Muayene Bulguları ve Notlar</label>
-                                            <textarea name="examinationNote" class="form-control" rows="4" required>@app.ExaminationNote</textarea>
-                                        </div>
-                                        <div class="modal-footer">
-                                            <button type="submit" class="btn btn-vet">Kaydet ve Tamamla</button>
-                                        </div>
-                                    </form>
-                                </div>
-                            </div>
                         </td>
                     </tr>
                 }
             </tbody>
         </table>
+    </div>
+    <partial name="_Pagination" model="PaginationViewModel.From(Model.Appointments, routeValues)" />
+</div>
+
+@* Ortak gizli onay formu ve tekil modallar *@
+<form id="vetApproveForm" method="post" class="d-none">
+    @Html.AntiForgeryToken()
+</form>
+
+<div class="modal fade text-start" id="vetRejectModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <form method="post" class="modal-content">
+            @Html.AntiForgeryToken()
+            <div class="modal-header">
+                <h5 class="modal-title">Randevuyu Reddet</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <label class="form-label">Ret Nedeni</label>
+                <textarea name="rejectionReason" class="form-control" rows="3" placeholder="Opsiyonel açıklama..."></textarea>
+            </div>
+            <div class="modal-footer">
+                <button type="submit" class="btn btn-danger">Reddet</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="modal fade text-start" id="vetNoteModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <form method="post" class="modal-content">
+            @Html.AntiForgeryToken()
+            <div class="modal-header">
+                <h5 class="modal-title">Muayene Notu</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <label class="form-label">Muayene Bulguları ve Notlar</label>
+                <textarea name="examinationNote" class="form-control" rows="4" required></textarea>
+            </div>
+            <div class="modal-footer">
+                <button type="submit" class="btn btn-vet">Kaydet ve Tamamla</button>
+            </div>
+        </form>
     </div>
 </div>

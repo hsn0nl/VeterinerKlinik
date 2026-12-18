@@ -1,6 +1,13 @@
-@model List<AppointmentDto>
+@model VeterinerKlinik.Web.Services.Common.PagedResult<AppointmentDto>
 @{
     ViewData["Title"] = "Randevularım";
+    var statusFilter = ViewBag.StatusFilter as AppointmentStatus?;
+    var searchTerm = ViewBag.SearchTerm as string;
+    var routeValues = new Dictionary<string, string?>
+    {
+        ["status"] = statusFilter?.ToString(),
+        ["search"] = searchTerm
+    };
 }
 
 <div class="pk-page-header">
@@ -10,6 +17,32 @@
     </div>
     <a asp-action="Create" class="btn btn-vet"><i class="bi bi-calendar-plus me-1"></i>Yeni Randevu Al</a>
 </div>
+
+<form method="get" class="card border-0 shadow-sm mb-3">
+    <div class="card-body py-2 px-3">
+        <div class="row g-2 align-items-center">
+            <div class="col-md-5">
+                <input type="text" name="search" value="@searchTerm" class="form-control form-control-sm" placeholder="Evcil hayvan, hizmet, hekim veya klinik ara..." />
+            </div>
+            <div class="col-md-3">
+                <select name="status" class="form-select form-select-sm">
+                    <option value="">Tüm Durumlar</option>
+                    @foreach (AppointmentStatus st in Enum.GetValues<AppointmentStatus>())
+                    {
+                        <option value="@st" selected="@(statusFilter == st ? "selected" : null)">@TurkishDisplayHelper.GetStatusText(st)</option>
+                    }
+                </select>
+            </div>
+            <div class="col-md-4 d-flex gap-2">
+                <button type="submit" class="btn btn-sm btn-vet"><i class="bi bi-search me-1"></i>Filtrele</button>
+                @if (!string.IsNullOrWhiteSpace(searchTerm) || statusFilter.HasValue)
+                {
+                    <a asp-action="Index" class="btn btn-sm btn-outline-secondary">Temizle</a>
+                }
+            </div>
+        </div>
+    </div>
+</form>
 
 <div class="card border-0 shadow-sm">
     <div class="table-responsive">
@@ -26,11 +59,11 @@
                 </tr>
             </thead>
             <tbody>
-                @if (Model.Count == 0)
+                @if (Model.Items.Count == 0)
                 {
                     <tr><td colspan="7" class="text-center text-muted py-4">Henüz randevunuz bulunmamaktadır.</td></tr>
                 }
-                @foreach (var app in Model)
+                @foreach (var app in Model.Items)
                 {
                     <tr>
                         <td>
@@ -50,7 +83,7 @@
                         <td>
                             <span class="badge @TurkishDisplayHelper.GetStatusBadgeClass(app.Status)">@app.StatusText</span>
                         </td>
-                        <td class="text-end">
+                        <td class="text-end text-nowrap">
                             <a asp-action="Details" asp-route-id="@app.Id" class="btn btn-sm btn-outline-primary">Detay</a>
                             @if (app.Status == AppointmentStatus.Pending || User.IsAdmin())
                             {
@@ -58,9 +91,13 @@
                             }
                             @if (app.Status != AppointmentStatus.Completed || User.IsAdmin())
                             {
-                                <form asp-action="Delete" asp-route-id="@app.Id" method="post" class="d-inline" onsubmit="return confirm('Randevuyu iptal etmek/silmek istediğinize emin misiniz?');">
-                                    <button type="submit" class="btn btn-sm btn-outline-danger"><i class="bi bi-trash"></i></button>
-                                </form>
+                                <button type="button"
+                                        class="btn btn-sm btn-outline-danger"
+                                        data-post-form="#appointmentDeleteForm"
+                                        data-post-url="@Url.Action("Delete", new { id = app.Id })"
+                                        data-confirm="Randevuyu iptal etmek/silmek istediğinize emin misiniz?">
+                                    <i class="bi bi-trash"></i>
+                                </button>
                             }
                         </td>
                     </tr>
@@ -68,4 +105,9 @@
             </tbody>
         </table>
     </div>
+    <partial name="_Pagination" model="PaginationViewModel.From(Model, routeValues)" />
 </div>
+
+<form id="appointmentDeleteForm" method="post" class="d-none">
+    @Html.AntiForgeryToken()
+</form>

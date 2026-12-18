@@ -20,3 +20,14 @@ public class ServiceReportResponseDto
     public decimal GrandTotalRevenue { get; set; }
     public List<ServiceRevenueItemDto> Items { get; set; } = [];
 }
+
+public class AdminDashboardSummaryDto
+{
+    public int ClinicCount { get; set; }
+    public int VeterinarianCount { get; set; }
+    public int PetCount { get; set; }
+    public int PendingAppointmentCount { get; set; }
+    public int TotalAppointmentCount { get; set; }
+    public decimal TotalRevenue { get; set; }
+    public List<AppointmentDto> RecentAppointments { get; set; } = [];
+}

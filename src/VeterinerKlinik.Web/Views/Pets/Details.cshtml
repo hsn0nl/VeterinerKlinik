@@ -24,7 +24,7 @@
         <div class="card border-0 shadow-sm">
             @if (!string.IsNullOrEmpty(Model.Pet.PhotoPath))
             {
-                <img src="@Model.Pet.PhotoPath" class="card-img-top" style="max-height:260px;object-fit:cover;" alt="@Model.Pet.Name" />
+                <img src="@Model.Pet.PhotoPath" class="card-img-top" style="max-height:260px;object-fit:cover;" alt="@Model.Pet.Name" decoding="async" />
             }
             <div class="card-body">
                 <h6 class="fw-bold mb-3">Kimlik Bilgileri</h6>

@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
@@ -23,14 +24,26 @@ public class PetService : IPetService
         _env = env;
     }
 
+    private static readonly Expression<Func<Pet, PetDto>> PetDtoProjection = p => new PetDto
+    {
+        Id = p.Id,
+        OwnerId = p.OwnerId,
+        OwnerName = p.Owner != null ? p.Owner.FullName : string.Empty,
+        Name = p.Name,
+        Species = p.Species,
+        Breed = p.Breed,
+        BirthDate = p.BirthDate,
+        WeightKg = p.WeightKg,
+        PhotoPath = p.PhotoPath
+    };
+
     public async Task<List<PetDto>> GetPetsForUserAsync(string userId)
     {
         return await _context.Pets
             .AsNoTracking()
-            .Include(p => p.Owner)
             .Where(p => p.OwnerId == userId)
             .OrderBy(p => p.Name)
-            .Select(p => MapToDto(p))
+            .Select(PetDtoProjection)
             .ToListAsync();
     }
 
@@ -38,19 +51,93 @@ public class PetService : IPetService
     {
         return await _context.Pets
             .AsNoTracking()
-            .Include(p => p.Owner)
             .OrderBy(p => p.Owner!.FullName)
             .ThenBy(p => p.Name)
-            .Select(p => MapToDto(p))
+            .Select(PetDtoProjection)
             .ToListAsync();
+    }
+
+    public async Task<PagedResult<PetDto>> GetPagedPetsAsync(int page = 1, int pageSize = 12, string? ownerId = null, string? search = null)
+    {
+        var (normalizedPage, normalizedSize) = PagedResult<PetDto>.NormalizePage(page, pageSize, defaultSize: 12);
+
+        var query = _context.Pets.AsNoTracking().AsQueryable();
+
+        if (!string.IsNullOrEmpty(ownerId))
+        {
+            query = query.Where(p => p.OwnerId == ownerId);
+        }
+
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var pattern = $"%{search.Trim()}%";
+            query = query.Where(p =>
+                EF.Functions.ILike(p.Name, pattern)
+                || EF.Functions.ILike(p.Species, pattern)
+                || EF.Functions.ILike(p.Breed, pattern)
+                || (p.Owner != null && EF.Functions.ILike(p.Owner.FullName, pattern)));
+        }
+
+        var totalCount = await query.CountAsync();
+
+        var ordered = string.IsNullOrEmpty(ownerId)
+            ? query.OrderBy(p => p.Owner!.FullName).ThenBy(p => p.Name)
+            : query.OrderBy(p => p.Name);
+
+        var items = await ordered
+            .Skip((normalizedPage - 1) * normalizedSize)
+            .Take(normalizedSize)
+            .Select(PetDtoProjection)
+            .ToListAsync();
+
+        return new PagedResult<PetDto>
+        {
+            Items = items,
+            Page = normalizedPage,
+            PageSize = normalizedSize,
+            TotalCount = totalCount
+        };
+    }
+
+    public async Task<List<PetDto>> GetPetSelectListAsync(string? ownerId = null, int maxCount = 200, int? includePetId = null)
+    {
+        var query = _context.Pets.AsNoTracking().AsQueryable();
+        if (!string.IsNullOrEmpty(ownerId))
+        {
+            query = query.Where(p => p.OwnerId == ownerId);
+        }
+
+        var items = await query
+            .OrderBy(p => p.Name)
+            .Take(maxCount)
+            .Select(PetDtoProjection)
+            .ToListAsync();
+
+        if (includePetId.HasValue && items.All(p => p.Id != includePetId.Value))
+        {
+            var extraQuery = _context.Pets.AsNoTracking().Where(p => p.Id == includePetId.Value);
+            if (!string.IsNullOrEmpty(ownerId))
+            {
+                extraQuery = extraQuery.Where(p => p.OwnerId == ownerId);
+            }
+
+            var extra = await extraQuery.Select(PetDtoProjection).FirstOrDefaultAsync();
+            if (extra is not null)
+            {
+                items.Insert(0, extra);
+            }
+        }
+
+        return items;
     }
 
     public async Task<ServiceResult<PetDto>> GetPetByIdAsync(int petId, string currentUserId, bool isAdmin, bool isVet)
     {
         var pet = await _context.Pets
             .AsNoTracking()
-            .Include(p => p.Owner)
-            .FirstOrDefaultAsync(p => p.Id == petId);
+            .Where(p => p.Id == petId)
+            .Select(PetDtoProjection)
+            .FirstOrDefaultAsync();
 
         if (pet is null)
         {
@@ -62,7 +149,7 @@ public class PetService : IPetService
             return ServiceResult<PetDto>.Fail(ServiceErrorCode.Forbidden, "Başka bir üyeye ait evcil hayvan kaydına erişemezsiniz.");
         }
 
-        return ServiceResult<PetDto>.Ok(MapToDto(pet));
+        return ServiceResult<PetDto>.Ok(pet);
     }
 
     public async Task<ServiceResult<PetDto>> CreatePetAsync(
@@ -111,8 +198,12 @@ public class PetService : IPetService
         _context.Pets.Add(pet);
         await _context.SaveChangesAsync();
 
-        var created = await _context.Pets.AsNoTracking().Include(p => p.Owner).FirstAsync(p => p.Id == pet.Id);
-        return ServiceResult<PetDto>.Ok(MapToDto(created));
+        var created = await _context.Pets
+            .AsNoTracking()
+            .Where(p => p.Id == pet.Id)
+            .Select(PetDtoProjection)
+            .FirstAsync();
+        return ServiceResult<PetDto>.Ok(created);
     }
 
     public async Task<ServiceResult<PetDto>> UpdatePetAsync(

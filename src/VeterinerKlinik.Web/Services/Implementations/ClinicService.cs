@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Caching.Memory;
 using VeterinerKlinik.Web.Data;
 using VeterinerKlinik.Web.Models.Dtos;
 using VeterinerKlinik.Web.Models.Entities;
@@ -10,16 +11,25 @@ namespace VeterinerKlinik.Web.Services.Implementations;
 public class ClinicService : IClinicService
 {
     private readonly ApplicationDbContext _context;
+    private readonly IMemoryCache _cache;
 
-    public ClinicService(ApplicationDbContext context)
+    public ClinicService(ApplicationDbContext context, IMemoryCache cache)
     {
         _context = context;
+        _cache = cache;
     }
 
     public async Task<List<ClinicDto>> GetAllClinicsAsync(bool onlyActive = false)
     {
+        var cacheKey = onlyActive ? CacheKeys.ActiveClinics : CacheKeys.AllClinics;
+        if (_cache.TryGetValue(cacheKey, out List<ClinicDto>? cached) && cached is not null)
+        {
+            return cached;
+        }
+
         var query = _context.Clinics
             .AsNoTracking()
+            .AsSplitQuery()
             .Include(c => c.WorkingHours)
             .Include(c => c.Services)
             .AsQueryable();
@@ -30,8 +40,14 @@ public class ClinicService : IClinicService
         }
 
         var clinics = await query.OrderBy(c => c.Name).ToListAsync();
+        var result = clinics.Select(c => MapToDto(c, onlyActive)).ToList();
 
-        return clinics.Select(c => MapToDto(c, onlyActive)).ToList();
+        _cache.Set(cacheKey, result, new MemoryCacheEntryOptions
+        {
+            SlidingExpiration = TimeSpan.FromMinutes(5)
+        });
+
+        return result;
     }
 
     public async Task<ClinicDto?> GetClinicByIdAsync(int id)
@@ -68,6 +84,7 @@ public class ClinicService : IClinicService
 
         _context.Clinics.Add(clinic);
         await _context.SaveChangesAsync();
+        CacheKeys.InvalidateClinicCatalog(_cache);
         return ServiceResult<Clinic>.Ok(clinic);
     }
 
@@ -86,6 +103,7 @@ public class ClinicService : IClinicService
         existing.IsActive = clinic.IsActive;
 
         await _context.SaveChangesAsync();
+        CacheKeys.InvalidateClinicCatalog(_cache);
         return ServiceResult<Clinic>.Ok(existing);
     }
 
@@ -114,6 +132,7 @@ public class ClinicService : IClinicService
 
         _context.Clinics.Remove(clinic);
         await _context.SaveChangesAsync();
+        CacheKeys.InvalidateClinicCatalog(_cache);
         return ServiceResult.Ok();
     }
 
@@ -159,6 +178,7 @@ public class ClinicService : IClinicService
         }
 
         await _context.SaveChangesAsync();
+        CacheKeys.InvalidateClinicCatalog(_cache);
         return ServiceResult.Ok();
     }
 

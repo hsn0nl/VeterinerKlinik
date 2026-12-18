@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore;
 using VeterinerKlinik.Web.Data;
 using VeterinerKlinik.Web.Models.Dtos;
@@ -10,6 +11,31 @@ namespace VeterinerKlinik.Web.Services.Implementations;
 
 public class AppointmentService : IAppointmentService
 {
+    private static readonly Expression<Func<Appointment, AppointmentDto>> AppointmentDtoProjection = a => new AppointmentDto
+    {
+        Id = a.Id,
+        PetId = a.PetId,
+        PetName = a.Pet != null ? a.Pet.Name : string.Empty,
+        OwnerId = a.Pet != null ? a.Pet.OwnerId : string.Empty,
+        OwnerName = a.Pet != null && a.Pet.Owner != null ? a.Pet.Owner.FullName : string.Empty,
+        VeterinarianId = a.VeterinarianId,
+        VeterinarianName = a.Veterinarian != null
+            ? (a.Veterinarian.Title + " " + (a.Veterinarian.User != null ? a.Veterinarian.User.FullName : string.Empty)).Trim()
+            : string.Empty,
+        ClinicId = a.Veterinarian != null ? a.Veterinarian.ClinicId : 0,
+        ClinicName = a.Veterinarian != null && a.Veterinarian.Clinic != null ? a.Veterinarian.Clinic.Name : string.Empty,
+        ServiceId = a.ServiceId,
+        ServiceName = a.Service != null ? a.Service.Name : string.Empty,
+        StartDateTime = a.StartDateTime,
+        EndDateTime = a.EndDateTime,
+        DurationMinutes = a.DurationMinutes,
+        Fee = a.Fee,
+        Status = a.Status,
+        RejectionReason = a.RejectionReason,
+        ExaminationNote = a.ExaminationNote,
+        CreatedAt = a.CreatedAt
+    };
+
     private static readonly AppointmentStatus[] ActiveSlotStatuses =
     [
         AppointmentStatus.Pending,
@@ -54,13 +80,26 @@ public class AppointmentService : IAppointmentService
 
         var vets = await _context.Veterinarians
             .AsNoTracking()
-            .Include(v => v.User)
-            .Include(v => v.Specializations).ThenInclude(vs => vs.Specialization)
-            .Include(v => v.Availabilities)
+            .AsSplitQuery()
             .Where(v => v.IsActive
                         && v.ClinicId == service.ClinicId
                         && v.Services.Any(vs => vs.ServiceId == serviceId))
             .OrderBy(v => v.User!.FullName)
+            .Select(v => new
+            {
+                v.Id,
+                v.Title,
+                FullName = v.User != null ? v.User.FullName : string.Empty,
+                Specializations = v.Specializations
+                    .Where(s => s.Specialization != null)
+                    .Select(s => s.Specialization!.Name)
+                    .ToList(),
+                Availabilities = v.Availabilities
+                    .Where(a => a.IsAvailable && a.DayOfWeek == date.DayOfWeek)
+                    .OrderBy(a => a.StartTime)
+                    .Select(a => new { a.StartTime, a.EndTime })
+                    .ToList()
+            })
             .ToListAsync();
 
         var dayStart = date.ToDateTime(TimeOnly.MinValue);
@@ -73,6 +112,7 @@ public class AppointmentService : IAppointmentService
                         && ActiveSlotStatuses.Contains(a.Status)
                         && a.StartDateTime < dayEnd
                         && a.EndDateTime > dayStart)
+            .Select(a => new { a.VeterinarianId, a.StartDateTime, a.EndDateTime })
             .ToListAsync();
 
         var now = DateTime.Now;
@@ -82,12 +122,7 @@ public class AppointmentService : IAppointmentService
 
         foreach (var vet in vets)
         {
-            var dayAvailabilities = vet.Availabilities
-                .Where(a => a.IsAvailable && a.DayOfWeek == date.DayOfWeek)
-                .OrderBy(a => a.StartTime)
-                .ToList();
-
-            if (dayAvailabilities.Count == 0)
+            if (vet.Availabilities.Count == 0)
             {
                 continue;
             }
@@ -98,7 +133,7 @@ public class AppointmentService : IAppointmentService
 
             var slots = new List<TimeSlotDto>();
 
-            foreach (var avail in dayAvailabilities)
+            foreach (var avail in vet.Availabilities)
             {
                 var windowStart = avail.StartTime > clinicHours.OpenTime ? avail.StartTime : clinicHours.OpenTime;
                 var windowEnd = avail.EndTime < clinicHours.CloseTime ? avail.EndTime : clinicHours.CloseTime;
@@ -142,17 +177,14 @@ public class AppointmentService : IAppointmentService
                 results.Add(new AvailableVetSlotsDto
                 {
                     VeterinarianId = vet.Id,
-                    VeterinarianName = $"{vet.Title} {vet.User?.FullName}".Trim(),
+                    VeterinarianName = $"{vet.Title} {vet.FullName}".Trim(),
                     ClinicName = service.Clinic.Name,
                     ServiceId = service.Id,
                     ServiceName = service.Name,
                     DurationMinutes = service.DurationMinutes,
                     Price = service.Price,
                     Date = date.ToString("yyyy-MM-dd"),
-                    Specializations = vet.Specializations
-                        .Where(s => s.Specialization != null)
-                        .Select(s => s.Specialization!.Name)
-                        .ToList(),
+                    Specializations = vet.Specializations,
                     AvailableSlots = slots
                 });
             }
@@ -163,50 +195,176 @@ public class AppointmentService : IAppointmentService
 
     public async Task<List<AppointmentDto>> GetAppointmentsForMemberAsync(string ownerId)
     {
-        var items = await BuildAppointmentQuery()
+        var items = await _context.Appointments
+            .AsNoTracking()
             .Where(a => a.Pet != null && a.Pet.OwnerId == ownerId)
             .OrderByDescending(a => a.StartDateTime)
+            .Select(AppointmentDtoProjection)
             .ToListAsync();
 
-        return items.Select(MapToDto).ToList();
+        return PopulateStatusText(items);
     }
 
     public async Task<List<AppointmentDto>> GetAppointmentsForVeterinarianAsync(string vetUserId)
     {
-        var items = await BuildAppointmentQuery()
+        var items = await _context.Appointments
+            .AsNoTracking()
             .Where(a => a.Veterinarian != null && a.Veterinarian.UserId == vetUserId)
             .OrderByDescending(a => a.StartDateTime)
+            .Select(AppointmentDtoProjection)
             .ToListAsync();
 
-        return items.Select(MapToDto).ToList();
+        return PopulateStatusText(items);
     }
 
     public async Task<List<AppointmentDto>> GetAllAppointmentsAsync()
     {
-        var items = await BuildAppointmentQuery()
+        var items = await _context.Appointments
+            .AsNoTracking()
             .OrderByDescending(a => a.StartDateTime)
+            .Select(AppointmentDtoProjection)
             .ToListAsync();
 
-        return items.Select(MapToDto).ToList();
+        return PopulateStatusText(items);
+    }
+
+    public async Task<PagedResult<AppointmentDto>> GetPagedAppointmentsAsync(
+        int page = 1,
+        int pageSize = 20,
+        string? ownerId = null,
+        string? vetUserId = null,
+        AppointmentStatus? status = null,
+        string? search = null)
+    {
+        var (normalizedPage, normalizedSize) = PagedResult<AppointmentDto>.NormalizePage(page, pageSize, defaultSize: 20);
+
+        var query = _context.Appointments.AsNoTracking().AsQueryable();
+
+        if (!string.IsNullOrEmpty(ownerId))
+        {
+            query = query.Where(a => a.Pet != null && a.Pet.OwnerId == ownerId);
+        }
+
+        if (!string.IsNullOrEmpty(vetUserId))
+        {
+            query = query.Where(a => a.Veterinarian != null && a.Veterinarian.UserId == vetUserId);
+        }
+
+        if (status.HasValue)
+        {
+            query = query.Where(a => a.Status == status.Value);
+        }
+
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var pattern = $"%{search.Trim()}%";
+            query = query.Where(a =>
+                (a.Pet != null && EF.Functions.ILike(a.Pet.Name, pattern))
+                || (a.Pet != null && a.Pet.Owner != null && EF.Functions.ILike(a.Pet.Owner.FullName, pattern))
+                || (a.Service != null && EF.Functions.ILike(a.Service.Name, pattern))
+                || (a.Veterinarian != null && a.Veterinarian.User != null && EF.Functions.ILike(a.Veterinarian.User.FullName, pattern))
+                || (a.Veterinarian != null && a.Veterinarian.Clinic != null && EF.Functions.ILike(a.Veterinarian.Clinic.Name, pattern)));
+        }
+
+        var totalCount = await query.CountAsync();
+        var items = await query
+            .OrderByDescending(a => a.StartDateTime)
+            .Skip((normalizedPage - 1) * normalizedSize)
+            .Take(normalizedSize)
+            .Select(AppointmentDtoProjection)
+            .ToListAsync();
+
+        return new PagedResult<AppointmentDto>
+        {
+            Items = PopulateStatusText(items),
+            Page = normalizedPage,
+            PageSize = normalizedSize,
+            TotalCount = totalCount
+        };
+    }
+
+    public async Task<List<AppointmentDto>> GetAppointmentsForPetAsync(
+        int petId,
+        string currentUserId,
+        bool isAdmin,
+        bool isVet,
+        int maxCount = 50)
+    {
+        var query = _context.Appointments
+            .AsNoTracking()
+            .Where(a => a.PetId == petId);
+
+        if (!isAdmin)
+        {
+            if (isVet)
+            {
+                query = query.Where(a => a.Veterinarian != null && a.Veterinarian.UserId == currentUserId);
+            }
+            else
+            {
+                query = query.Where(a => a.Pet != null && a.Pet.OwnerId == currentUserId);
+            }
+        }
+
+        var items = await query
+            .OrderByDescending(a => a.StartDateTime)
+            .Take(maxCount)
+            .Select(AppointmentDtoProjection)
+            .ToListAsync();
+
+        return PopulateStatusText(items);
     }
 
     public async Task<ServiceResult<AppointmentDto>> GetAppointmentByIdAsync(int id, string currentUserId, bool isAdmin, bool isVet)
     {
-        var appointment = await BuildAppointmentQuery().FirstOrDefaultAsync(a => a.Id == id);
-        if (appointment is null)
+        var record = await _context.Appointments
+            .AsNoTracking()
+            .Where(a => a.Id == id)
+            .Select(a => new
+            {
+                OwnerId = a.Pet != null ? a.Pet.OwnerId : null,
+                VetUserId = a.Veterinarian != null ? a.Veterinarian.UserId : null,
+                Dto = new AppointmentDto
+                {
+                    Id = a.Id,
+                    PetId = a.PetId,
+                    PetName = a.Pet != null ? a.Pet.Name : string.Empty,
+                    OwnerId = a.Pet != null ? a.Pet.OwnerId : string.Empty,
+                    OwnerName = a.Pet != null && a.Pet.Owner != null ? a.Pet.Owner.FullName : string.Empty,
+                    VeterinarianId = a.VeterinarianId,
+                    VeterinarianName = a.Veterinarian != null
+                        ? (a.Veterinarian.Title + " " + (a.Veterinarian.User != null ? a.Veterinarian.User.FullName : string.Empty)).Trim()
+                        : string.Empty,
+                    ClinicId = a.Veterinarian != null ? a.Veterinarian.ClinicId : 0,
+                    ClinicName = a.Veterinarian != null && a.Veterinarian.Clinic != null ? a.Veterinarian.Clinic.Name : string.Empty,
+                    ServiceId = a.ServiceId,
+                    ServiceName = a.Service != null ? a.Service.Name : string.Empty,
+                    StartDateTime = a.StartDateTime,
+                    EndDateTime = a.EndDateTime,
+                    DurationMinutes = a.DurationMinutes,
+                    Fee = a.Fee,
+                    Status = a.Status,
+                    RejectionReason = a.RejectionReason,
+                    ExaminationNote = a.ExaminationNote,
+                    CreatedAt = a.CreatedAt
+                }
+            })
+            .FirstOrDefaultAsync();
+
+        if (record is null)
         {
             return ServiceResult<AppointmentDto>.Fail(ServiceErrorCode.NotFound, "Randevu bulunamadı.");
         }
 
-        var isOwner = appointment.Pet?.OwnerId == currentUserId;
-        var isAssignedVet = isVet && appointment.Veterinarian?.UserId == currentUserId;
+        var isOwner = record.OwnerId == currentUserId;
+        var isAssignedVet = isVet && record.VetUserId == currentUserId;
 
         if (!isAdmin && !isOwner && !isAssignedVet)
         {
             return ServiceResult<AppointmentDto>.Fail(ServiceErrorCode.Forbidden, "Başka bir üyeye veya hekime ait randevuyu görüntüleyemezsiniz.");
         }
 
-        return ServiceResult<AppointmentDto>.Ok(MapToDto(appointment));
+        return ServiceResult<AppointmentDto>.Ok(PopulateStatusText(record.Dto));
     }
 
     public async Task<ServiceResult<AppointmentDto>> CreateAppointmentAsync(CreateAppointmentRequest request, string currentUserId, bool isAdmin)
@@ -235,8 +393,12 @@ public class AppointmentService : IAppointmentService
         _context.Appointments.Add(appointment);
         await _context.SaveChangesAsync();
 
-        var created = await BuildAppointmentQuery().FirstAsync(a => a.Id == appointment.Id);
-        return ServiceResult<AppointmentDto>.Ok(MapToDto(created));
+        var created = await _context.Appointments
+            .AsNoTracking()
+            .Where(a => a.Id == appointment.Id)
+            .Select(AppointmentDtoProjection)
+            .FirstAsync();
+        return ServiceResult<AppointmentDto>.Ok(PopulateStatusText(created));
     }
 
     public async Task<ServiceResult<AppointmentDto>> UpdateAppointmentAsync(int id, CreateAppointmentRequest request, string currentUserId, bool isAdmin)
@@ -278,8 +440,12 @@ public class AppointmentService : IAppointmentService
 
         await _context.SaveChangesAsync();
 
-        var updated = await BuildAppointmentQuery().FirstAsync(a => a.Id == id);
-        return ServiceResult<AppointmentDto>.Ok(MapToDto(updated));
+        var updated = await _context.Appointments
+            .AsNoTracking()
+            .Where(a => a.Id == id)
+            .Select(AppointmentDtoProjection)
+            .FirstAsync();
+        return ServiceResult<AppointmentDto>.Ok(PopulateStatusText(updated));
     }
 
     public async Task<ServiceResult> DeleteOrCancelAppointmentAsync(int id, string currentUserId, bool isAdmin)
@@ -403,7 +569,11 @@ public class AppointmentService : IAppointmentService
                 "Geçmiş bir tarih veya saate randevu alınamaz.");
         }
 
-        var pet = await _context.Pets.FindAsync(request.PetId);
+        var pet = await _context.Pets
+            .AsNoTracking()
+            .Where(p => p.Id == request.PetId)
+            .Select(p => new { p.Id, p.OwnerId, p.Name })
+            .FirstOrDefaultAsync();
         if (pet is null)
         {
             return ServiceResult<(Service, DateTime, DateTime)>.Fail(ServiceErrorCode.NotFound, "Seçilen evcil hayvan bulunamadı.");
@@ -417,6 +587,7 @@ public class AppointmentService : IAppointmentService
         }
 
         var service = await _context.Services
+            .AsNoTracking()
             .Include(s => s.Clinic)
                 .ThenInclude(c => c!.WorkingHours)
             .FirstOrDefaultAsync(s => s.Id == request.ServiceId);
@@ -429,6 +600,8 @@ public class AppointmentService : IAppointmentService
         }
 
         var vet = await _context.Veterinarians
+            .AsNoTracking()
+            .AsSplitQuery()
             .Include(v => v.User)
             .Include(v => v.Services)
             .Include(v => v.Availabilities)
@@ -504,6 +677,7 @@ public class AppointmentService : IAppointmentService
                         && ActiveSlotStatuses.Contains(a.Status)
                         && start < a.EndDateTime
                         && end > a.StartDateTime)
+            .Select(a => new { a.StartDateTime, a.EndDateTime })
             .FirstOrDefaultAsync();
 
         if (overlappingVetAppt is not null)
@@ -521,6 +695,7 @@ public class AppointmentService : IAppointmentService
                         && ActiveSlotStatuses.Contains(a.Status)
                         && start < a.EndDateTime
                         && end > a.StartDateTime)
+            .Select(a => new { a.StartDateTime, a.EndDateTime })
             .FirstOrDefaultAsync();
 
         if (overlappingPetAppt is not null)
@@ -542,6 +717,21 @@ public class AppointmentService : IAppointmentService
             .Include(a => a.Service);
 
         return asNoTracking ? query.AsNoTracking() : query;
+    }
+
+    private static List<AppointmentDto> PopulateStatusText(List<AppointmentDto> items)
+    {
+        foreach (var item in items)
+        {
+            item.StatusText = TurkishDisplayHelper.GetStatusText(item.Status);
+        }
+        return items;
+    }
+
+    private static AppointmentDto PopulateStatusText(AppointmentDto item)
+    {
+        item.StatusText = TurkishDisplayHelper.GetStatusText(item.Status);
+        return item;
     }
 
     private static AppointmentDto MapToDto(Appointment a) => new()

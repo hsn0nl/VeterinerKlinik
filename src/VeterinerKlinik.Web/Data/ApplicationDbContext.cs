@@ -39,6 +39,8 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
         builder.Entity<Service>(e =>
         {
             e.Property(x => x.Price).HasColumnType("numeric(10,2)");
+            e.HasIndex(x => new { x.ClinicId, x.IsActive })
+                .HasDatabaseName("IX_Services_Clinic_Active");
             e.HasOne(x => x.Clinic)
                 .WithMany(c => c.Services)
                 .HasForeignKey(x => x.ClinicId)
@@ -92,6 +94,8 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
 
         builder.Entity<VeterinarianAvailability>(e =>
         {
+            e.HasIndex(x => new { x.VeterinarianId, x.DayOfWeek, x.IsAvailable })
+                .HasDatabaseName("IX_VetAvailabilities_Vet_Day_Avail");
             e.HasOne(x => x.Veterinarian)
                 .WithMany(v => v.Availabilities)
                 .HasForeignKey(x => x.VeterinarianId)
@@ -101,6 +105,10 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
         builder.Entity<Pet>(e =>
         {
             e.Property(x => x.WeightKg).HasColumnType("numeric(6,2)");
+            e.HasIndex(x => new { x.OwnerId, x.Name })
+                .HasDatabaseName("IX_Pets_Owner_Name");
+            e.HasIndex(x => x.Name)
+                .HasDatabaseName("IX_Pets_Name");
             e.HasOne(x => x.Owner)
                 .WithMany(u => u.Pets)
                 .HasForeignKey(x => x.OwnerId)
@@ -109,6 +117,14 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
 
         builder.Entity<VaccinationRecord>(e =>
         {
+            e.HasIndex(x => new { x.PetId, x.DateAdministered })
+                .IsDescending(false, true)
+                .HasDatabaseName("IX_Vaccinations_Pet_DateDesc");
+            e.HasIndex(x => x.DateAdministered)
+                .IsDescending()
+                .HasDatabaseName("IX_Vaccinations_DateAdministered_Desc");
+            e.HasIndex(x => x.NextDueDate)
+                .HasDatabaseName("IX_Vaccinations_NextDueDate");
             e.HasOne(x => x.Pet)
                 .WithMany(p => p.VaccinationRecords)
                 .HasForeignKey(x => x.PetId)
@@ -124,6 +140,20 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
             e.Property(x => x.StartDateTime).HasColumnType("timestamp without time zone");
             e.Property(x => x.EndDateTime).HasColumnType("timestamp without time zone");
             e.Property(x => x.Fee).HasColumnType("numeric(10,2)");
+
+            e.HasIndex(x => new { x.VeterinarianId, x.Status, x.StartDateTime, x.EndDateTime })
+                .HasDatabaseName("IX_Appointments_Vet_Status_TimeRange");
+            e.HasIndex(x => new { x.PetId, x.StartDateTime })
+                .IsDescending(false, true)
+                .HasDatabaseName("IX_Appointments_Pet_StartDesc");
+            e.HasIndex(x => new { x.Status, x.StartDateTime })
+                .IsDescending(false, true)
+                .HasDatabaseName("IX_Appointments_Status_StartDesc");
+            e.HasIndex(x => x.StartDateTime)
+                .IsDescending()
+                .HasDatabaseName("IX_Appointments_StartDateTime_Desc");
+            e.HasIndex(x => new { x.ServiceId, x.StartDateTime })
+                .HasDatabaseName("IX_Appointments_Service_Start");
 
             e.HasOne(x => x.Pet)
                 .WithMany(p => p.Appointments)
@@ -144,6 +174,9 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
         builder.Entity<McpApiToken>(e =>
         {
             e.HasIndex(x => x.TokenHash).IsUnique();
+            e.HasIndex(x => new { x.UserId, x.CreatedAt })
+                .IsDescending(false, true)
+                .HasDatabaseName("IX_McpApiTokens_User_CreatedDesc");
             e.HasOne(x => x.User)
                 .WithMany(u => u.McpApiTokens)
                 .HasForeignKey(x => x.UserId)

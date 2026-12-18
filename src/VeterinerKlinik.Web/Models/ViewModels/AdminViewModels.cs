@@ -1,5 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 using VeterinerKlinik.Web.Models.Dtos;
+using VeterinerKlinik.Web.Models.Enums;
+using VeterinerKlinik.Web.Services.Common;
 
 namespace VeterinerKlinik.Web.Models.ViewModels;
 
@@ -133,5 +135,7 @@ public class AvailabilityFormViewModel
 public class VetPanelDashboardViewModel
 {
     public VeterinarianDto Veterinarian { get; set; } = null!;
-    public List<AppointmentDto> Appointments { get; set; } = [];
+    public PagedResult<AppointmentDto> Appointments { get; set; } = new();
+    public AppointmentStatus? StatusFilter { get; set; }
+    public string? SearchTerm { get; set; }
 }

@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using VeterinerKlinik.Web.Data;
+using VeterinerKlinik.Web.Models.Enums;
 using VeterinerKlinik.Web.Models.ViewModels;
 using VeterinerKlinik.Web.Security;
 using VeterinerKlinik.Web.Services.Common;
@@ -22,7 +23,7 @@ public class VetPanelController : MvcControllerBase
         _appointmentService = appointmentService;
     }
 
-    public async Task<IActionResult> Index()
+    public async Task<IActionResult> Index(int page = 1, AppointmentStatus? status = null, string? search = null)
     {
         var vet = await _veterinarianService.GetVeterinarianByUserIdAsync(User.GetUserId());
         if (vet is null)
@@ -30,11 +31,19 @@ public class VetPanelController : MvcControllerBase
             return NotFound("Veteriner hekim profili bulunamadı.");
         }
 
-        var appointments = await _appointmentService.GetAppointmentsForVeterinarianAsync(User.GetUserId());
+        var appointments = await _appointmentService.GetPagedAppointmentsAsync(
+            page: page,
+            pageSize: 20,
+            vetUserId: User.GetUserId(),
+            status: status,
+            search: search);
+
         return View(new VetPanelDashboardViewModel
         {
             Veterinarian = vet,
-            Appointments = appointments
+            Appointments = appointments,
+            StatusFilter = status,
+            SearchTerm = search
         });
     }
 

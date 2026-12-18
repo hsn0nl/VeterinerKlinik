@@ -65,6 +65,13 @@ public static class SeedData
     {
         using var scope = serviceProvider.CreateScope();
         var context = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+
+        // Hızlı başlangıç: veritabanı zaten doluysa Identity rol/kullanıcı sorgularını atla
+        if (await context.Clinics.AsNoTracking().AnyAsync() && await context.Users.AsNoTracking().AnyAsync())
+        {
+            return;
+        }
+
         var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
         var roleManager = scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole>>();
 

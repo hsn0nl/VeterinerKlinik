@@ -2,6 +2,7 @@ using System.Globalization;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using VeterinerKlinik.Web.Models.Dtos;
+using VeterinerKlinik.Web.Models.Enums;
 using VeterinerKlinik.Web.Models.ViewModels;
 using VeterinerKlinik.Web.Security;
 using VeterinerKlinik.Web.Services.Common;
@@ -29,14 +30,21 @@ public class AppointmentsController : MvcControllerBase
         _veterinarianService = veterinarianService;
     }
 
-    public async Task<IActionResult> Index()
+    public async Task<IActionResult> Index(int page = 1, AppointmentStatus? status = null, string? search = null)
     {
-        var appointments = User.IsAdmin()
-            ? await _appointmentService.GetAllAppointmentsAsync()
-            : User.IsVeteriner()
-                ? await _appointmentService.GetAppointmentsForVeterinarianAsync(User.GetUserId())
-                : await _appointmentService.GetAppointmentsForMemberAsync(User.GetUserId());
+        var ownerId = (!User.IsAdmin() && !User.IsVeteriner()) ? User.GetUserId() : null;
+        var vetUserId = (!User.IsAdmin() && User.IsVeteriner()) ? User.GetUserId() : null;
 
+        var appointments = await _appointmentService.GetPagedAppointmentsAsync(
+            page: page,
+            pageSize: 20,
+            ownerId: ownerId,
+            vetUserId: vetUserId,
+            status: status,
+            search: search);
+
+        ViewBag.StatusFilter = status;
+        ViewBag.SearchTerm = search;
         return View(appointments);
     }
 
@@ -54,7 +62,7 @@ public class AppointmentsController : MvcControllerBase
     [HttpGet]
     public async Task<IActionResult> Create(int? petId, int? serviceId)
     {
-        await PopulateSelectListsAsync();
+        await PopulateSelectListsAsync(petId);
         return View(new AppointmentFormViewModel
         {
             PetId = petId ?? 0,
@@ -74,7 +82,7 @@ public class AppointmentsController : MvcControllerBase
 
         if (!ModelState.IsValid)
         {
-            await PopulateSelectListsAsync();
+            await PopulateSelectListsAsync(model.PetId);
             return View(model);
         }
 
@@ -96,7 +104,7 @@ public class AppointmentsController : MvcControllerBase
                 return Forbid();
             }
             ModelState.AddModelError(string.Empty, result.ErrorMessage ?? "Randevu oluşturulamadı.");
-            await PopulateSelectListsAsync();
+            await PopulateSelectListsAsync(model.PetId);
             return View(model);
         }
 
@@ -113,8 +121,8 @@ public class AppointmentsController : MvcControllerBase
             return HandleServiceFailure(result);
         }
 
-        await PopulateSelectListsAsync();
         var item = result.Data!;
+        await PopulateSelectListsAsync(item.PetId);
         return View(new AppointmentFormViewModel
         {
             Id = item.Id,
@@ -142,7 +150,7 @@ public class AppointmentsController : MvcControllerBase
 
         if (!ModelState.IsValid)
         {
-            await PopulateSelectListsAsync();
+            await PopulateSelectListsAsync(model.PetId);
             return View(model);
         }
 
@@ -165,7 +173,7 @@ public class AppointmentsController : MvcControllerBase
                 return HandleServiceFailure(result);
             }
             ModelState.AddModelError(string.Empty, result.ErrorMessage ?? "Randevu güncellenemedi.");
-            await PopulateSelectListsAsync();
+            await PopulateSelectListsAsync(model.PetId);
             return View(model);
         }
 
@@ -192,11 +200,12 @@ public class AppointmentsController : MvcControllerBase
         return RedirectToAction(nameof(Index));
     }
 
-    private async Task PopulateSelectListsAsync()
+    private async Task PopulateSelectListsAsync(int? selectedPetId = null)
     {
-        ViewBag.Pets = User.IsAdmin()
-            ? await _petService.GetAllPetsAsync()
-            : await _petService.GetPetsForUserAsync(User.GetUserId());
+        ViewBag.Pets = await _petService.GetPetSelectListAsync(
+            ownerId: User.IsAdmin() ? null : User.GetUserId(),
+            maxCount: 200,
+            includePetId: selectedPetId);
         ViewBag.Services = await _serviceCatalogService.GetServicesAsync(onlyActive: true);
         ViewBag.Veterinarians = await _veterinarianService.GetVeterinariansAsync(onlyActive: true);
     }

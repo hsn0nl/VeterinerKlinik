@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Caching.Memory;
 using VeterinerKlinik.Web.Data;
 using VeterinerKlinik.Web.Models.Dtos;
 using VeterinerKlinik.Web.Models.Entities;
@@ -10,17 +11,39 @@ namespace VeterinerKlinik.Web.Services.Implementations;
 public class ServiceCatalogService : IServiceCatalogService
 {
     private readonly ApplicationDbContext _context;
+    private readonly IMemoryCache _cache;
 
-    public ServiceCatalogService(ApplicationDbContext context)
+    public ServiceCatalogService(ApplicationDbContext context, IMemoryCache cache)
     {
         _context = context;
+        _cache = cache;
     }
 
-    public async Task<List<ServiceDto>> GetServicesAsync(int? clinicId = null, bool onlyActive = false)
+    public async Task<List<ServiceDto>> GetServicesAsync(int? clinicId = null, bool onlyActive = false, int? take = null)
+    {
+        if (!clinicId.HasValue && !take.HasValue)
+        {
+            var cacheKey = onlyActive ? CacheKeys.ActiveServices : CacheKeys.AllServices;
+            if (_cache.TryGetValue(cacheKey, out List<ServiceDto>? cached) && cached is not null)
+            {
+                return cached;
+            }
+
+            var cachedResult = await QueryServicesAsync(clinicId: null, onlyActive, take: null);
+            _cache.Set(cacheKey, cachedResult, new MemoryCacheEntryOptions
+            {
+                SlidingExpiration = TimeSpan.FromMinutes(5)
+            });
+            return cachedResult;
+        }
+
+        return await QueryServicesAsync(clinicId, onlyActive, take);
+    }
+
+    private async Task<List<ServiceDto>> QueryServicesAsync(int? clinicId, bool onlyActive, int? take)
     {
         var query = _context.Services
             .AsNoTracking()
-            .Include(s => s.Clinic)
             .AsQueryable();
 
         if (clinicId.HasValue)
@@ -33,9 +56,16 @@ public class ServiceCatalogService : IServiceCatalogService
             query = query.Where(s => s.IsActive && s.Clinic != null && s.Clinic.IsActive);
         }
 
-        return await query
+        IQueryable<Service> ordered = query
             .OrderBy(s => s.Clinic!.Name)
-            .ThenBy(s => s.Name)
+            .ThenBy(s => s.Name);
+
+        if (take.HasValue && take.Value > 0)
+        {
+            ordered = ordered.Take(take.Value);
+        }
+
+        return await ordered
             .Select(s => new ServiceDto
             {
                 Id = s.Id,
@@ -83,6 +113,7 @@ public class ServiceCatalogService : IServiceCatalogService
 
         _context.Services.Add(service);
         await _context.SaveChangesAsync();
+        CacheKeys.InvalidateServices(_cache);
         return ServiceResult<Service>.Ok(service);
     }
 
@@ -108,6 +139,7 @@ public class ServiceCatalogService : IServiceCatalogService
         existing.IsActive = service.IsActive;
 
         await _context.SaveChangesAsync();
+        CacheKeys.InvalidateServices(_cache);
         return ServiceResult<Service>.Ok(existing);
     }
 
@@ -127,6 +159,7 @@ public class ServiceCatalogService : IServiceCatalogService
 
         _context.Services.Remove(service);
         await _context.SaveChangesAsync();
+        CacheKeys.InvalidateServices(_cache);
         return ServiceResult.Ok();
     }
 }

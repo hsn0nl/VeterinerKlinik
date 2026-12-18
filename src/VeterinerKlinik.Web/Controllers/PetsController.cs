@@ -24,12 +24,15 @@ public class PetsController : MvcControllerBase
         _appointmentService = appointmentService;
     }
 
-    public async Task<IActionResult> Index()
+    public async Task<IActionResult> Index(int page = 1, string? search = null)
     {
-        var pets = User.IsAdmin()
-            ? await _petService.GetAllPetsAsync()
-            : await _petService.GetPetsForUserAsync(User.GetUserId());
+        var pets = await _petService.GetPagedPetsAsync(
+            page: page,
+            pageSize: 12,
+            ownerId: User.IsAdmin() ? null : User.GetUserId(),
+            search: search);
 
+        ViewBag.SearchTerm = search;
         return View(pets);
     }
 
@@ -42,17 +45,13 @@ public class PetsController : MvcControllerBase
         }
 
         var vacResult = await _vaccinationService.GetPetVaccinationSummaryAsync(id, User.GetUserId(), User.IsAdmin(), User.IsVeteriner());
-        var allAppts = User.IsAdmin()
-            ? await _appointmentService.GetAllAppointmentsAsync()
-            : User.IsVeteriner()
-                ? await _appointmentService.GetAppointmentsForVeterinarianAsync(User.GetUserId())
-                : await _appointmentService.GetAppointmentsForMemberAsync(User.GetUserId());
+        var appointments = await _appointmentService.GetAppointmentsForPetAsync(id, User.GetUserId(), User.IsAdmin(), User.IsVeteriner());
 
         var vm = new PetDetailsViewModel
         {
             Pet = petResult.Data!,
             VaccinationSummary = vacResult.Data!,
-            Appointments = allAppts.Where(a => a.PetId == id).ToList()
+            Appointments = appointments
         };
 
         return View(vm);

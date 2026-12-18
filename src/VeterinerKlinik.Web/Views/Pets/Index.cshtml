@@ -1,6 +1,11 @@
-@model List<PetDto>
+@model VeterinerKlinik.Web.Services.Common.PagedResult<PetDto>
 @{
     ViewData["Title"] = "Evcil Hayvanlar";
+    var searchTerm = ViewBag.SearchTerm as string;
+    var routeValues = new Dictionary<string, string?>
+    {
+        ["search"] = searchTerm
+    };
 }
 
 <div class="pk-page-header">
@@ -11,20 +16,37 @@
     <a asp-action="Create" class="btn btn-vet"><i class="bi bi-plus-lg me-1"></i>Yeni Evcil Hayvan Ekle</a>
 </div>
 
-@if (Model.Count == 0)
+<form method="get" class="card border-0 shadow-sm mb-3">
+    <div class="card-body py-2 px-3">
+        <div class="row g-2 align-items-center">
+            <div class="col-md-6">
+                <input type="text" name="search" value="@searchTerm" class="form-control form-control-sm" placeholder="Ad, tür, ırk veya sahip adı ara..." />
+            </div>
+            <div class="col-md-6 d-flex gap-2">
+                <button type="submit" class="btn btn-sm btn-vet"><i class="bi bi-search me-1"></i>Ara</button>
+                @if (!string.IsNullOrWhiteSpace(searchTerm))
+                {
+                    <a asp-action="Index" class="btn btn-sm btn-outline-secondary">Temizle</a>
+                }
+            </div>
+        </div>
+    </div>
+</form>
+
+@if (Model.Items.Count == 0)
 {
     <div class="alert alert-info">Henüz kayıtlı bir evcil hayvan bulunmamaktadır.</div>
 }
 else
 {
-    <div class="row g-4">
-        @foreach (var pet in Model)
+    <div class="row g-4 mb-3">
+        @foreach (var pet in Model.Items)
         {
             <div class="col-md-6 col-lg-4">
                 <div class="card h-100 border-0 shadow-sm card-hover">
                     @if (!string.IsNullOrEmpty(pet.PhotoPath))
                     {
-                        <img src="@pet.PhotoPath" class="pet-thumb" alt="@pet.Name" />
+                        <img src="@pet.PhotoPath" class="pet-thumb" alt="@pet.Name" loading="lazy" decoding="async" />
                     }
                     else
                     {
@@ -49,13 +71,25 @@ else
                         <div class="mt-auto d-flex gap-2">
                             <a asp-action="Details" asp-route-id="@pet.Id" class="btn btn-sm btn-outline-primary flex-grow-1">Detay &amp; Geçmiş</a>
                             <a asp-action="Edit" asp-route-id="@pet.Id" class="btn btn-sm btn-outline-secondary"><i class="bi bi-pencil"></i></a>
-                            <form asp-action="Delete" asp-route-id="@pet.Id" method="post" onsubmit="return confirm('@pet.Name kaydını silmek istediğinize emin misiniz?');">
-                                <button type="submit" class="btn btn-sm btn-outline-danger"><i class="bi bi-trash"></i></button>
-                            </form>
+                            <button type="button"
+                                    class="btn btn-sm btn-outline-danger"
+                                    data-post-form="#petDeleteForm"
+                                    data-post-url="@Url.Action("Delete", new { id = pet.Id })"
+                                    data-confirm="@pet.Name kaydını silmek istediğinize emin misiniz?">
+                                <i class="bi bi-trash"></i>
+                            </button>
                         </div>
                     </div>
                 </div>
             </div>
         }
     </div>
+
+    <div class="card border-0 shadow-sm overflow-hidden">
+        <partial name="_Pagination" model="PaginationViewModel.From(Model, routeValues)" />
+    </div>
 }
+
+<form id="petDeleteForm" method="post" class="d-none">
+    @Html.AntiForgeryToken()
+</form>

@@ -30,7 +30,6 @@ public class ReportService : IReportService
 
         var query = _context.Appointments
             .AsNoTracking()
-            .Include(a => a.Service).ThenInclude(s => s!.Clinic)
             .AsQueryable();
 
         if (startDate.HasValue)
@@ -84,5 +83,68 @@ public class ReportService : IReportService
         };
 
         return ServiceResult<ServiceReportResponseDto>.Ok(response);
+    }
+
+    public async Task<AdminDashboardSummaryDto> GetAdminDashboardSummaryAsync(int recentCount = 8)
+    {
+        var clinicCount = await _context.Clinics.AsNoTracking().CountAsync();
+        var vetCount = await _context.Veterinarians.AsNoTracking().CountAsync();
+        var petCount = await _context.Pets.AsNoTracking().CountAsync();
+
+        var stats = await _context.Appointments
+            .AsNoTracking()
+            .GroupBy(_ => 1)
+            .Select(g => new
+            {
+                Total = g.Count(),
+                Pending = g.Count(a => a.Status == AppointmentStatus.Pending),
+                Revenue = g.Where(a => a.Status == AppointmentStatus.Approved || a.Status == AppointmentStatus.Completed)
+                    .Sum(a => a.Fee)
+            })
+            .FirstOrDefaultAsync();
+
+        var recent = await _context.Appointments
+            .AsNoTracking()
+            .OrderByDescending(a => a.StartDateTime)
+            .Take(recentCount)
+            .Select(a => new AppointmentDto
+            {
+                Id = a.Id,
+                PetId = a.PetId,
+                PetName = a.Pet != null ? a.Pet.Name : string.Empty,
+                OwnerId = a.Pet != null ? a.Pet.OwnerId : string.Empty,
+                OwnerName = a.Pet != null && a.Pet.Owner != null ? a.Pet.Owner.FullName : string.Empty,
+                VeterinarianId = a.VeterinarianId,
+                VeterinarianName = a.Veterinarian != null
+                    ? (a.Veterinarian.Title + " " + (a.Veterinarian.User != null ? a.Veterinarian.User.FullName : string.Empty)).Trim()
+                    : string.Empty,
+                ClinicId = a.Veterinarian != null ? a.Veterinarian.ClinicId : 0,
+                ClinicName = a.Veterinarian != null && a.Veterinarian.Clinic != null ? a.Veterinarian.Clinic.Name : string.Empty,
+                ServiceId = a.ServiceId,
+                ServiceName = a.Service != null ? a.Service.Name : string.Empty,
+                StartDateTime = a.StartDateTime,
+                EndDateTime = a.EndDateTime,
+                DurationMinutes = a.DurationMinutes,
+                Fee = a.Fee,
+                Status = a.Status,
+                CreatedAt = a.CreatedAt
+            })
+            .ToListAsync();
+
+        foreach (var item in recent)
+        {
+            item.StatusText = TurkishDisplayHelper.GetStatusText(item.Status);
+        }
+
+        return new AdminDashboardSummaryDto
+        {
+            ClinicCount = clinicCount,
+            VeterinarianCount = vetCount,
+            PetCount = petCount,
+            TotalAppointmentCount = stats?.Total ?? 0,
+            PendingAppointmentCount = stats?.Pending ?? 0,
+            TotalRevenue = stats?.Revenue ?? 0m,
+            RecentAppointments = recent
+        };
     }
 }

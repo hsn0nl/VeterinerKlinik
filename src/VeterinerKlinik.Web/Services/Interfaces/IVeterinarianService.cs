@@ -6,7 +6,7 @@ namespace VeterinerKlinik.Web.Services.Interfaces;
 
 public interface IVeterinarianService
 {
-    Task<List<VeterinarianDto>> GetVeterinariansAsync(int? clinicId = null, int? specializationId = null, int? serviceId = null, bool onlyActive = true);
+    Task<List<VeterinarianDto>> GetVeterinariansAsync(int? clinicId = null, int? specializationId = null, int? serviceId = null, bool onlyActive = true, int? take = null);
     Task<VeterinarianDto?> GetVeterinarianByIdAsync(int id);
     Task<VeterinarianDto?> GetVeterinarianByUserIdAsync(string userId);
 

@@ -599,3 +599,30 @@ code {
     text-align: left;
   }
 }
+
+/* Sayfalama bileşeni */
+.pk-pagination .page-link {
+  color: var(--pk-pine);
+  border-color: var(--pk-border);
+  background-color: var(--pk-surface);
+  font-size: 0.86rem;
+  min-width: 2.15rem;
+  text-align: center;
+}
+
+.pk-pagination .page-link:hover {
+  background-color: var(--pk-sage);
+  border-color: var(--pk-pine);
+  color: var(--pk-pine);
+}
+
+.pk-pagination .page-item.active .page-link {
+  background-color: var(--pk-pine);
+  border-color: var(--pk-pine);
+  color: #FFFFFF;
+}
+
+.pk-pagination .page-item.disabled .page-link {
+  color: #9A988F;
+  background-color: var(--pk-surface-soft);
+}

@@ -24,19 +24,25 @@ public class VaccinationsController : MvcControllerBase
         _veterinarianService = veterinarianService;
     }
 
-    public async Task<IActionResult> Index()
+    public async Task<IActionResult> Index(int page = 1, string? filter = null, string? search = null)
     {
-        var records = await _vaccinationService.GetVaccinationsForUserAsync(
+        var records = await _vaccinationService.GetPagedVaccinationsAsync(
             User.GetUserId(),
             User.IsAdmin(),
-            User.IsVeteriner());
+            User.IsVeteriner(),
+            page: page,
+            pageSize: 20,
+            filter: filter,
+            search: search);
+        ViewBag.Filter = filter;
+        ViewBag.SearchTerm = search;
         return View(records);
     }
 
     [HttpGet]
     public async Task<IActionResult> Create(int? petId)
     {
-        await PopulateSelectListsAsync();
+        await PopulateSelectListsAsync(petId);
         return View(new VaccinationFormViewModel { PetId = petId ?? 0 });
     }
 
@@ -46,7 +52,7 @@ public class VaccinationsController : MvcControllerBase
     {
         if (!ModelState.IsValid)
         {
-            await PopulateSelectListsAsync();
+            await PopulateSelectListsAsync(model.PetId);
             return View(model);
         }
 
@@ -68,7 +74,7 @@ public class VaccinationsController : MvcControllerBase
                 return Forbid();
             }
             ModelState.AddModelError(string.Empty, result.ErrorMessage ?? "Aşı kaydı eklenemedi.");
-            await PopulateSelectListsAsync();
+            await PopulateSelectListsAsync(model.PetId);
             return View(model);
         }
 
@@ -85,8 +91,8 @@ public class VaccinationsController : MvcControllerBase
             return HandleServiceFailure(result);
         }
 
-        await PopulateSelectListsAsync();
         var item = result.Data!;
+        await PopulateSelectListsAsync(item.PetId);
         return View(new VaccinationFormViewModel
         {
             Id = item.Id,
@@ -110,7 +116,7 @@ public class VaccinationsController : MvcControllerBase
 
         if (!ModelState.IsValid)
         {
-            await PopulateSelectListsAsync();
+            await PopulateSelectListsAsync(model.PetId);
             return View(model);
         }
 
@@ -133,7 +139,7 @@ public class VaccinationsController : MvcControllerBase
                 return HandleServiceFailure(result);
             }
             ModelState.AddModelError(string.Empty, result.ErrorMessage ?? "Aşı kaydı güncellenemedi.");
-            await PopulateSelectListsAsync();
+            await PopulateSelectListsAsync(model.PetId);
             return View(model);
         }
 
@@ -155,11 +161,12 @@ public class VaccinationsController : MvcControllerBase
         return RedirectToAction(nameof(Index));
     }
 
-    private async Task PopulateSelectListsAsync()
+    private async Task PopulateSelectListsAsync(int? selectedPetId = null)
     {
-        ViewBag.Pets = (User.IsAdmin() || User.IsVeteriner())
-            ? await _petService.GetAllPetsAsync()
-            : await _petService.GetPetsForUserAsync(User.GetUserId());
+        ViewBag.Pets = await _petService.GetPetSelectListAsync(
+            ownerId: (User.IsAdmin() || User.IsVeteriner()) ? null : User.GetUserId(),
+            maxCount: 200,
+            includePetId: selectedPetId);
 
         ViewBag.Veterinarians = await _veterinarianService.GetVeterinariansAsync(onlyActive: true);
     }

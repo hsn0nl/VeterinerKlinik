@@ -1,18 +1,48 @@
-@model List<AppointmentDto>
+@model VeterinerKlinik.Web.Services.Common.PagedResult<AppointmentDto>
 @{
     ViewData["Title"] = "Tüm Randevular (Admin)";
+    var statusFilter = ViewBag.StatusFilter as AppointmentStatus?;
+    var searchTerm = ViewBag.SearchTerm as string;
+    var routeValues = new Dictionary<string, string?>
+    {
+        ["status"] = statusFilter?.ToString(),
+        ["search"] = searchTerm
+    };
 }
 
-<div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center mb-4 gap-2">
+<div class="pk-page-header">
     <div>
         <h1 class="h2 fw-bold mb-1">Tüm Randevular</h1>
         <p class="text-muted mb-0">Bekleyen randevuları onaylayabilir, reddedebilir, düzenleyebilir veya muayene notu girebilirsiniz.</p>
     </div>
-    <div class="d-flex flex-column flex-sm-row gap-2 w-100" style="max-width:420px;">
-        <input type="text" class="form-control form-control-sm" placeholder="Tabloda ara..." data-table-filter="#adminAppointmentsTable" />
-        <a asp-controller="Appointments" asp-action="Create" class="btn btn-accent text-nowrap">Yeni Randevu</a>
-    </div>
+    <a asp-controller="Appointments" asp-action="Create" class="btn btn-accent text-nowrap">Yeni Randevu</a>
 </div>
+
+<form method="get" class="card border-0 shadow-sm mb-3">
+    <div class="card-body py-2 px-3">
+        <div class="row g-2 align-items-center">
+            <div class="col-md-5">
+                <input type="text" name="search" value="@searchTerm" class="form-control form-control-sm" placeholder="Hayvan, sahip, hekim, klinik veya hizmet ara..." />
+            </div>
+            <div class="col-md-3">
+                <select name="status" class="form-select form-select-sm">
+                    <option value="">Tüm Durumlar</option>
+                    @foreach (AppointmentStatus st in Enum.GetValues<AppointmentStatus>())
+                    {
+                        <option value="@st" selected="@(statusFilter == st ? "selected" : null)">@TurkishDisplayHelper.GetStatusText(st)</option>
+                    }
+                </select>
+            </div>
+            <div class="col-md-4 d-flex gap-2">
+                <button type="submit" class="btn btn-sm btn-vet"><i class="bi bi-search me-1"></i>Filtrele</button>
+                @if (!string.IsNullOrWhiteSpace(searchTerm) || statusFilter.HasValue)
+                {
+                    <a asp-action="Index" class="btn btn-sm btn-outline-secondary">Temizle</a>
+                }
+            </div>
+        </div>
+    </div>
+</form>
 
 <div class="card">
     <div class="table-responsive">
@@ -29,7 +59,11 @@
                 </tr>
             </thead>
             <tbody>
-                @foreach (var app in Model)
+                @if (Model.Items.Count == 0)
+                {
+                    <tr><td colspan="7" class="text-center text-muted py-4">Kriterlere uygun randevu bulunamadı.</td></tr>
+                }
+                @foreach (var app in Model.Items)
                 {
                     <tr>
                         <td>
@@ -52,48 +86,94 @@
                             <a asp-controller="Appointments" asp-action="Edit" asp-route-id="@app.Id" class="btn btn-sm btn-outline-secondary" title="Düzenle"><i class="bi bi-pencil"></i></a>
                             @if (app.Status == AppointmentStatus.Pending)
                             {
-                                <form asp-action="Approve" asp-route-id="@app.Id" method="post" class="d-inline">
-                                    <button type="submit" class="btn btn-sm btn-success">Onayla</button>
-                                </form>
-                                <button type="button" class="btn btn-sm btn-outline-danger" data-bs-toggle="modal" data-bs-target="#adminReject-@app.Id">Reddet</button>
+                                <button type="button"
+                                        class="btn btn-sm btn-success"
+                                        data-post-form="#adminApproveForm"
+                                        data-post-url="@Url.Action("Approve", new { id = app.Id })">
+                                    Onayla
+                                </button>
+                                <button type="button"
+                                        class="btn btn-sm btn-outline-danger"
+                                        data-modal-target="#adminRejectModal"
+                                        data-form-action="@Url.Action("Reject", new { id = app.Id })"
+                                        data-modal-title="Randevuyu Reddet (#@app.Id)"
+                                        data-modal-field="rejectionReason"
+                                        data-modal-value="">
+                                    Reddet
+                                </button>
                             }
                             @if (app.Status is AppointmentStatus.Approved or AppointmentStatus.Completed)
                             {
-                                <button type="button" class="btn btn-sm btn-vet" data-bs-toggle="modal" data-bs-target="#adminNote-@app.Id">Not</button>
+                                <button type="button"
+                                        class="btn btn-sm btn-vet"
+                                        data-modal-target="#adminNoteModal"
+                                        data-form-action="@Url.Action("Complete", new { id = app.Id })"
+                                        data-modal-title="Muayene Notu — @app.PetName"
+                                        data-modal-field="examinationNote"
+                                        data-modal-value="@(app.ExaminationNote ?? string.Empty)">
+                                    Not
+                                </button>
                             }
-                            <form asp-action="Delete" asp-route-id="@app.Id" method="post" class="d-inline" onsubmit="return confirm('Randevuyu silmek istediğinize emin misiniz?');">
-                                <button type="submit" class="btn btn-sm btn-outline-secondary"><i class="bi bi-trash"></i></button>
-                            </form>
-
-                            <div class="modal fade text-start" id="adminReject-@app.Id" tabindex="-1">
-                                <div class="modal-dialog">
-                                    <form asp-action="Reject" asp-route-id="@app.Id" method="post" class="modal-content">
-                                        <div class="modal-header"><h5 class="modal-title">Randevuyu Reddet (#@app.Id)</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
-                                        <div class="modal-body">
-                                            <label class="form-label">Ret Nedeni</label>
-                                            <textarea name="rejectionReason" class="form-control" rows="3"></textarea>
-                                        </div>
-                                        <div class="modal-footer"><button type="submit" class="btn btn-danger">Reddet</button></div>
-                                    </form>
-                                </div>
-                            </div>
-
-                            <div class="modal fade text-start" id="adminNote-@app.Id" tabindex="-1">
-                                <div class="modal-dialog">
-                                    <form asp-action="Complete" asp-route-id="@app.Id" method="post" class="modal-content">
-                                        <div class="modal-header"><h5 class="modal-title">Muayene Notu — @app.PetName</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
-                                        <div class="modal-body">
-                                            <label class="form-label">Muayene Notu</label>
-                                            <textarea name="examinationNote" class="form-control" rows="4" required>@app.ExaminationNote</textarea>
-                                        </div>
-                                        <div class="modal-footer"><button type="submit" class="btn btn-vet">Kaydet ve Tamamla</button></div>
-                                    </form>
-                                </div>
-                            </div>
+                            <button type="button"
+                                    class="btn btn-sm btn-outline-secondary"
+                                    title="Sil"
+                                    data-post-form="#adminDeleteForm"
+                                    data-post-url="@Url.Action("Delete", new { id = app.Id })"
+                                    data-confirm="Randevuyu silmek istediğinize emin misiniz?">
+                                <i class="bi bi-trash"></i>
+                            </button>
                         </td>
                     </tr>
                 }
             </tbody>
         </table>
+    </div>
+    <partial name="_Pagination" model="PaginationViewModel.From(Model, routeValues)" />
+</div>
+
+@* Satır başına modal/form yerine tek ortak gizli formlar ve tek ortak modallar *@
+<form id="adminApproveForm" method="post" class="d-none">
+    @Html.AntiForgeryToken()
+</form>
+
+<form id="adminDeleteForm" method="post" class="d-none">
+    @Html.AntiForgeryToken()
+</form>
+
+<div class="modal fade text-start" id="adminRejectModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <form method="post" class="modal-content">
+            @Html.AntiForgeryToken()
+            <div class="modal-header">
+                <h5 class="modal-title">Randevuyu Reddet</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <label class="form-label">Ret Nedeni</label>
+                <textarea name="rejectionReason" class="form-control" rows="3" placeholder="Opsiyonel açıklama..."></textarea>
+            </div>
+            <div class="modal-footer">
+                <button type="submit" class="btn btn-danger">Reddet</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="modal fade text-start" id="adminNoteModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <form method="post" class="modal-content">
+            @Html.AntiForgeryToken()
+            <div class="modal-header">
+                <h5 class="modal-title">Muayene Notu</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <label class="form-label">Muayene Notu</label>
+                <textarea name="examinationNote" class="form-control" rows="4" required></textarea>
+            </div>
+            <div class="modal-footer">
+                <button type="submit" class="btn btn-vet">Kaydet ve Tamamla</button>
+            </div>
+        </form>
     </div>
 </div>

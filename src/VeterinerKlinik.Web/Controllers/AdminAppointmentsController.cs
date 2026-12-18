@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using VeterinerKlinik.Web.Data;
+using VeterinerKlinik.Web.Models.Enums;
 using VeterinerKlinik.Web.Security;
 using VeterinerKlinik.Web.Services.Interfaces;
 
@@ -16,10 +17,16 @@ public class AdminAppointmentsController : MvcControllerBase
         _appointmentService = appointmentService;
     }
 
-    public async Task<IActionResult> Index()
+    public async Task<IActionResult> Index(int page = 1, AppointmentStatus? status = null, string? search = null)
     {
-        var appointments = await _appointmentService.GetAllAppointmentsAsync();
-        return View(appointments);
+        var paged = await _appointmentService.GetPagedAppointmentsAsync(
+            page: page,
+            pageSize: 20,
+            status: status,
+            search: search);
+        ViewBag.StatusFilter = status;
+        ViewBag.SearchTerm = search;
+        return View(paged);
     }
 
     [HttpPost]

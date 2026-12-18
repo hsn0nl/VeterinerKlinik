@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore;
 using VeterinerKlinik.Web.Data;
 using VeterinerKlinik.Web.Models.Dtos;
@@ -16,12 +17,25 @@ public class VaccinationService : IVaccinationService
         _context = context;
     }
 
+    private static readonly Expression<Func<VaccinationRecord, VaccinationDto>> VaccinationDtoProjection = v => new VaccinationDto
+    {
+        Id = v.Id,
+        PetId = v.PetId,
+        PetName = v.Pet != null ? v.Pet.Name : string.Empty,
+        VaccineName = v.VaccineName,
+        DateAdministered = v.DateAdministered,
+        NextDueDate = v.NextDueDate,
+        Notes = v.Notes,
+        VeterinarianId = v.VeterinarianId,
+        VeterinarianName = v.Veterinarian == null
+            ? null
+            : (v.Veterinarian.Title + " " + (v.Veterinarian.User != null ? v.Veterinarian.User.FullName : string.Empty)).Trim()
+    };
+
     public async Task<List<VaccinationDto>> GetVaccinationsForUserAsync(string currentUserId, bool isAdmin, bool isVet)
     {
         var query = _context.VaccinationRecords
             .AsNoTracking()
-            .Include(v => v.Pet)
-            .Include(v => v.Veterinarian).ThenInclude(vet => vet!.User)
             .AsQueryable();
 
         if (!isAdmin && !isVet)
@@ -29,42 +43,118 @@ public class VaccinationService : IVaccinationService
             query = query.Where(v => v.Pet != null && v.Pet.OwnerId == currentUserId);
         }
 
-        var records = await query
+        return await query
             .OrderByDescending(v => v.DateAdministered)
+            .Select(VaccinationDtoProjection)
+            .ToListAsync();
+    }
+
+    public async Task<PagedResult<VaccinationDto>> GetPagedVaccinationsAsync(
+        string currentUserId,
+        bool isAdmin,
+        bool isVet,
+        int page = 1,
+        int pageSize = 20,
+        string? filter = null,
+        string? search = null)
+    {
+        var (normalizedPage, normalizedSize) = PagedResult<VaccinationDto>.NormalizePage(page, pageSize, defaultSize: 20);
+        var today = DateOnly.FromDateTime(DateTime.Today);
+
+        var query = _context.VaccinationRecords
+            .AsNoTracking()
+            .AsQueryable();
+
+        if (!isAdmin && !isVet)
+        {
+            query = query.Where(v => v.Pet != null && v.Pet.OwnerId == currentUserId);
+        }
+
+        switch (filter?.Trim().ToLowerInvariant())
+        {
+            case "overdue":
+                query = query.Where(v => v.NextDueDate.HasValue && v.NextDueDate.Value < today);
+                break;
+            case "upcoming":
+                query = query.Where(v => v.NextDueDate.HasValue && v.NextDueDate.Value >= today);
+                break;
+            case "single":
+                query = query.Where(v => !v.NextDueDate.HasValue);
+                break;
+        }
+
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var pattern = $"%{search.Trim()}%";
+            query = query.Where(v =>
+                (v.Pet != null && EF.Functions.ILike(v.Pet.Name, pattern))
+                || EF.Functions.ILike(v.VaccineName, pattern)
+                || (v.Notes != null && EF.Functions.ILike(v.Notes, pattern))
+                || (v.Veterinarian != null && v.Veterinarian.User != null && EF.Functions.ILike(v.Veterinarian.User.FullName, pattern)));
+        }
+
+        var totalCount = await query.CountAsync();
+        var items = await query
+            .OrderByDescending(v => v.DateAdministered)
+            .Skip((normalizedPage - 1) * normalizedSize)
+            .Take(normalizedSize)
+            .Select(VaccinationDtoProjection)
             .ToListAsync();
 
-        return records.Select(MapToDto).ToList();
+        return new PagedResult<VaccinationDto>
+        {
+            Items = items,
+            Page = normalizedPage,
+            PageSize = normalizedSize,
+            TotalCount = totalCount
+        };
     }
 
     public async Task<ServiceResult<VaccinationDto>> GetVaccinationByIdAsync(int id, string currentUserId, bool isAdmin, bool isVet)
     {
         var record = await _context.VaccinationRecords
             .AsNoTracking()
-            .Include(v => v.Pet)
-            .Include(v => v.Veterinarian).ThenInclude(vet => vet!.User)
-            .FirstOrDefaultAsync(v => v.Id == id);
+            .Where(v => v.Id == id)
+            .Select(v => new
+            {
+                OwnerId = v.Pet != null ? v.Pet.OwnerId : null,
+                Dto = new VaccinationDto
+                {
+                    Id = v.Id,
+                    PetId = v.PetId,
+                    PetName = v.Pet != null ? v.Pet.Name : string.Empty,
+                    VaccineName = v.VaccineName,
+                    DateAdministered = v.DateAdministered,
+                    NextDueDate = v.NextDueDate,
+                    Notes = v.Notes,
+                    VeterinarianId = v.VeterinarianId,
+                    VeterinarianName = v.Veterinarian == null
+                        ? null
+                        : (v.Veterinarian.Title + " " + (v.Veterinarian.User != null ? v.Veterinarian.User.FullName : string.Empty)).Trim()
+                }
+            })
+            .FirstOrDefaultAsync();
 
         if (record is null)
         {
             return ServiceResult<VaccinationDto>.Fail(ServiceErrorCode.NotFound, "Aşı kaydı bulunamadı.");
         }
 
-        if (!isAdmin && !isVet && record.Pet?.OwnerId != currentUserId)
+        if (!isAdmin && !isVet && record.OwnerId != currentUserId)
         {
             return ServiceResult<VaccinationDto>.Fail(ServiceErrorCode.Forbidden, "Başka bir üyeye ait aşı kaydına erişemezsiniz.");
         }
 
-        return ServiceResult<VaccinationDto>.Ok(MapToDto(record));
+        return ServiceResult<VaccinationDto>.Ok(record.Dto);
     }
 
     public async Task<ServiceResult<PetVaccinationSummaryDto>> GetPetVaccinationSummaryAsync(int petId, string currentUserId, bool isAdmin, bool isVet)
     {
         var pet = await _context.Pets
             .AsNoTracking()
-            .Include(p => p.VaccinationRecords)
-                .ThenInclude(v => v.Veterinarian)
-                    .ThenInclude(vet => vet!.User)
-            .FirstOrDefaultAsync(p => p.Id == petId);
+            .Where(p => p.Id == petId)
+            .Select(p => new { p.Id, p.OwnerId, p.Name, p.Species, p.Breed })
+            .FirstOrDefaultAsync();
 
         if (pet is null)
         {
@@ -76,7 +166,14 @@ public class VaccinationService : IVaccinationService
             return ServiceResult<PetVaccinationSummaryDto>.Fail(ServiceErrorCode.Forbidden, "Başka bir üyeye ait evcil hayvanın aşı geçmişini göremezsiniz.");
         }
 
-        return ServiceResult<PetVaccinationSummaryDto>.Ok(BuildSummary(pet));
+        var records = await _context.VaccinationRecords
+            .AsNoTracking()
+            .Where(v => v.PetId == pet.Id)
+            .OrderByDescending(v => v.DateAdministered)
+            .Select(VaccinationDtoProjection)
+            .ToListAsync();
+
+        return ServiceResult<PetVaccinationSummaryDto>.Ok(BuildSummaryFromProjected(pet.Id, pet.Name, pet.Species, pet.Breed, records));
     }
 
     public async Task<ServiceResult<PetVaccinationSummaryDto>> GetPetVaccinationSummaryByNameAsync(string petName, string currentUserId)
@@ -89,17 +186,23 @@ public class VaccinationService : IVaccinationService
         var normalized = petName.Trim().ToLower();
         var pet = await _context.Pets
             .AsNoTracking()
-            .Include(p => p.VaccinationRecords)
-                .ThenInclude(v => v.Veterinarian)
-                    .ThenInclude(vet => vet!.User)
-            .FirstOrDefaultAsync(p => p.OwnerId == currentUserId && p.Name.ToLower() == normalized);
+            .Where(p => p.OwnerId == currentUserId && p.Name.ToLower() == normalized)
+            .Select(p => new { p.Id, p.Name, p.Species, p.Breed })
+            .FirstOrDefaultAsync();
 
         if (pet is null)
         {
             return ServiceResult<PetVaccinationSummaryDto>.Fail(ServiceErrorCode.NotFound, $"Hesabınızda '{petName.Trim()}' adında bir evcil hayvan bulunamadı.");
         }
 
-        return ServiceResult<PetVaccinationSummaryDto>.Ok(BuildSummary(pet));
+        var records = await _context.VaccinationRecords
+            .AsNoTracking()
+            .Where(v => v.PetId == pet.Id)
+            .OrderByDescending(v => v.DateAdministered)
+            .Select(VaccinationDtoProjection)
+            .ToListAsync();
+
+        return ServiceResult<PetVaccinationSummaryDto>.Ok(BuildSummaryFromProjected(pet.Id, pet.Name, pet.Species, pet.Breed, records));
     }
 
     public async Task<ServiceResult<VaccinationDto>> CreateVaccinationAsync(
@@ -149,11 +252,11 @@ public class VaccinationService : IVaccinationService
 
         var created = await _context.VaccinationRecords
             .AsNoTracking()
-            .Include(v => v.Pet)
-            .Include(v => v.Veterinarian).ThenInclude(vet => vet!.User)
-            .FirstAsync(v => v.Id == record.Id);
+            .Where(v => v.Id == record.Id)
+            .Select(VaccinationDtoProjection)
+            .FirstAsync();
 
-        return ServiceResult<VaccinationDto>.Ok(MapToDto(created));
+        return ServiceResult<VaccinationDto>.Ok(created);
     }
 
     public async Task<ServiceResult<VaccinationDto>> UpdateVaccinationAsync(
@@ -209,11 +312,11 @@ public class VaccinationService : IVaccinationService
 
         var updated = await _context.VaccinationRecords
             .AsNoTracking()
-            .Include(v => v.Pet)
-            .Include(v => v.Veterinarian).ThenInclude(vet => vet!.User)
-            .FirstAsync(v => v.Id == record.Id);
+            .Where(v => v.Id == record.Id)
+            .Select(VaccinationDtoProjection)
+            .FirstAsync();
 
-        return ServiceResult<VaccinationDto>.Ok(MapToDto(updated));
+        return ServiceResult<VaccinationDto>.Ok(updated);
     }
 
     public async Task<ServiceResult> DeleteVaccinationAsync(int id, string currentUserId, bool isAdmin, bool isVet)
@@ -237,45 +340,25 @@ public class VaccinationService : IVaccinationService
         return ServiceResult.Ok();
     }
 
-    private static PetVaccinationSummaryDto BuildSummary(Pet pet)
+    private static PetVaccinationSummaryDto BuildSummaryFromProjected(
+        int petId,
+        string petName,
+        string species,
+        string breed,
+        List<VaccinationDto> records)
     {
         var today = DateOnly.FromDateTime(DateTime.Today);
-        var mapped = pet.VaccinationRecords
-            .Select(r =>
-            {
-                r.Pet = pet;
-                return MapToDto(r);
-            })
-            .ToList();
-
         return new PetVaccinationSummaryDto
         {
-            PetId = pet.Id,
-            PetName = pet.Name,
-            Species = pet.Species,
-            Breed = pet.Breed,
-            PastVaccinations = mapped
-                .OrderByDescending(v => v.DateAdministered)
-                .ToList(),
-            UpcomingVaccinations = mapped
+            PetId = petId,
+            PetName = petName,
+            Species = species,
+            Breed = breed,
+            PastVaccinations = records,
+            UpcomingVaccinations = records
                 .Where(v => v.NextDueDate.HasValue && v.NextDueDate.Value >= today)
                 .OrderBy(v => v.NextDueDate)
                 .ToList()
         };
     }
-
-    private static VaccinationDto MapToDto(VaccinationRecord r) => new()
-    {
-        Id = r.Id,
-        PetId = r.PetId,
-        PetName = r.Pet?.Name ?? string.Empty,
-        VaccineName = r.VaccineName,
-        DateAdministered = r.DateAdministered,
-        NextDueDate = r.NextDueDate,
-        Notes = r.Notes,
-        VeterinarianId = r.VeterinarianId,
-        VeterinarianName = r.Veterinarian is null
-            ? null
-            : $"{r.Veterinarian.Title} {r.Veterinarian.User?.FullName}".Trim()
-    };
 }

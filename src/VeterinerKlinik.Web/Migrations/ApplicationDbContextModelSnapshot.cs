@@ -271,11 +271,23 @@ namespace VeterinerKlinik.Web.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("PetId");
+                    b.HasIndex("StartDateTime")
+                        .IsDescending()
+                        .HasDatabaseName("IX_Appointments_StartDateTime_Desc");
 
-                    b.HasIndex("ServiceId");
+                    b.HasIndex("PetId", "StartDateTime")
+                        .IsDescending(false, true)
+                        .HasDatabaseName("IX_Appointments_Pet_StartDesc");
 
-                    b.HasIndex("VeterinarianId");
+                    b.HasIndex("ServiceId", "StartDateTime")
+                        .HasDatabaseName("IX_Appointments_Service_Start");
+
+                    b.HasIndex("Status", "StartDateTime")
+                        .IsDescending(false, true)
+                        .HasDatabaseName("IX_Appointments_Status_StartDesc");
+
+                    b.HasIndex("VeterinarianId", "Status", "StartDateTime", "EndDateTime")
+                        .HasDatabaseName("IX_Appointments_Vet_Status_TimeRange");
 
                     b.ToTable("Appointments");
                 });
@@ -382,7 +394,9 @@ namespace VeterinerKlinik.Web.Migrations
                     b.HasIndex("TokenHash")
                         .IsUnique();
 
-                    b.HasIndex("UserId");
+                    b.HasIndex("UserId", "CreatedAt")
+                        .IsDescending(false, true)
+                        .HasDatabaseName("IX_McpApiTokens_User_CreatedDesc");
 
                     b.ToTable("McpApiTokens");
                 });
@@ -429,7 +443,11 @@ namespace VeterinerKlinik.Web.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("OwnerId");
+                    b.HasIndex("Name")
+                        .HasDatabaseName("IX_Pets_Name");
+
+                    b.HasIndex("OwnerId", "Name")
+                        .HasDatabaseName("IX_Pets_Owner_Name");
 
                     b.ToTable("Pets");
                 });
@@ -465,7 +483,8 @@ namespace VeterinerKlinik.Web.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("ClinicId");
+                    b.HasIndex("ClinicId", "IsActive")
+                        .HasDatabaseName("IX_Services_Clinic_Active");
 
                     b.ToTable("Services");
                 });
@@ -526,9 +545,18 @@ namespace VeterinerKlinik.Web.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("PetId");
+                    b.HasIndex("DateAdministered")
+                        .IsDescending()
+                        .HasDatabaseName("IX_Vaccinations_DateAdministered_Desc");
+
+                    b.HasIndex("NextDueDate")
+                        .HasDatabaseName("IX_Vaccinations_NextDueDate");
 
                     b.HasIndex("VeterinarianId");
+
+                    b.HasIndex("PetId", "DateAdministered")
+                        .IsDescending(false, true)
+                        .HasDatabaseName("IX_Vaccinations_Pet_DateDesc");
 
                     b.ToTable("VaccinationRecords");
                 });
@@ -595,7 +623,8 @@ namespace VeterinerKlinik.Web.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("VeterinarianId");
+                    b.HasIndex("VeterinarianId", "DayOfWeek", "IsAvailable")
+                        .HasDatabaseName("IX_VetAvailabilities_Vet_Day_Avail");
 
                     b.ToTable("VeterinarianAvailabilities");
                 });

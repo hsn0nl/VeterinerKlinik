@@ -1,4 +1,4 @@
-// İstemci tarafı fotoğraf önizleme, canlı tablo filtreleme ve mobil kart-tablo dönüştürücüsü
+// İstemci tarafı fotoğraf önizleme, canlı tablo filtreleme, ortak aksiyon/modal yöneticisi ve mobil kart-tablo dönüştürücüsü
 
 window.applyMobileTableLabels = function (root) {
     const scope = root || document;
@@ -45,6 +45,53 @@ window.applyMobileTableLabels = function (root) {
 
 document.addEventListener('DOMContentLoaded', () => {
     window.applyMobileTableLabels(document);
+
+    // Tek ortak gizli <form method="post"> üzerinden satır aksiyonlarını (Onayla / Sil) güvenli şekilde gönder
+    document.addEventListener('click', (event) => {
+        const postBtn = event.target.closest('[data-post-form][data-post-url]');
+        if (postBtn) {
+            const confirmMsg = postBtn.getAttribute('data-confirm');
+            if (confirmMsg && !window.confirm(confirmMsg)) {
+                return;
+            }
+            const formSelector = postBtn.getAttribute('data-post-form');
+            const form = formSelector ? document.querySelector(formSelector) : null;
+            if (!form) return;
+            form.setAttribute('action', postBtn.getAttribute('data-post-url') || '');
+            form.submit();
+            return;
+        }
+
+        const modalBtn = event.target.closest('[data-modal-target][data-form-action]');
+        if (modalBtn) {
+            const modalSel = modalBtn.getAttribute('data-modal-target');
+            const modalEl = modalSel ? document.querySelector(modalSel) : null;
+            if (!modalEl) return;
+
+            const form = modalEl.querySelector('form');
+            if (form) {
+                form.setAttribute('action', modalBtn.getAttribute('data-form-action') || '');
+            }
+
+            const titleText = modalBtn.getAttribute('data-modal-title');
+            const titleEl = modalEl.querySelector('.modal-title');
+            if (titleEl && titleText) {
+                titleEl.textContent = titleText;
+            }
+
+            const fieldName = modalBtn.getAttribute('data-modal-field');
+            if (fieldName && form) {
+                const fieldEl = form.querySelector(`[name="${fieldName}"]`);
+                if (fieldEl) {
+                    fieldEl.value = modalBtn.getAttribute('data-modal-value') || '';
+                }
+            }
+
+            if (window.bootstrap && window.bootstrap.Modal) {
+                window.bootstrap.Modal.getOrCreateInstance(modalEl).show();
+            }
+        }
+    });
 
     // Fotoğraf seçildiğinde canlı önizleme ve istemci tarafı boyut/uzantı doğrulaması
     document.querySelectorAll('input[type="file"][data-photo-preview]').forEach((input) => {
